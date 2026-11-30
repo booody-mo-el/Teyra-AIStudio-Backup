@@ -1,7 +1,9 @@
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect } from 'react';
 import { formatMoney, getTransactionTypeLabel, translations } from '../i18n/translations';
 import type { Language, TransactionType } from '../types/atm';
+import { TEYRA_EASE } from './motion/TeyraMotion';
 
 interface ConfirmTransactionModalProps {
   open: boolean;
@@ -29,29 +31,47 @@ export function ConfirmTransactionModal({
   onConfirm,
 }: ConfirmTransactionModalProps) {
   const t = translations[lang];
+  const reduced = Boolean(useReducedMotion());
   const isDeposit = type === 'deposit';
   const projectedBalance = isDeposit ? currentBalance + amount : currentBalance - amount;
   const projectedDailyRemaining = isDeposit
     ? remainingDailyLimit
     : Math.max(0, remainingDailyLimit - amount);
 
+  useEffect(() => {
+    if (!open || submitting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, submitting, onCancel]);
+
   return (
     <AnimatePresence>
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1220]/60 backdrop-blur-[2px]"
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1220]/65"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-tx-title"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-md bg-white dark:bg-[#142238] border border-[#DCE4ED] dark:border-[#2A3A50] rounded-[22px] shadow-2xl overflow-hidden"
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+            transition={reduced ? { duration: 0.01 } : { duration: 0.24, ease: TEYRA_EASE }}
+            className="w-full max-w-md bg-white dark:bg-[#142238] border border-[#DCE4ED] dark:border-[#2A3A50] rounded-2xl shadow-2xl overflow-hidden"
           >
-            <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-[#DCE4ED] dark:border-[#2A3A50]">
+            <div className="h-[2px] w-full bg-gradient-to-r from-[#25D6A0] via-[#62DCEB] to-[#8366F2]" />
+
+            <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-[#DCE4ED] dark:border-[#2A3A50]">
               <div>
                 <h2
                   id="confirm-tx-title"
@@ -59,7 +79,7 @@ export function ConfirmTransactionModal({
                 >
                   {t.confirmTransactionTitle}
                 </h2>
-                <p className="mt-1 text-sm text-[#526078] dark:text-[#AAB7C9]">
+                <p className="mt-1 text-xs text-[#526078] dark:text-[#AAB7C9]">
                   {t.confirmTransactionSubtitle}
                 </p>
               </div>
@@ -74,36 +94,39 @@ export function ConfirmTransactionModal({
               </button>
             </div>
 
-            <div className="px-6 py-5 space-y-3 text-sm">
-              <div className="flex items-center justify-between py-2 border-b border-[#DCE4ED]/70 dark:border-[#2A3A50]">
+            <div className="px-6 py-4 divide-y divide-[#DCE4ED]/70 dark:divide-[#2A3A50] text-sm">
+              <div className="py-3 flex items-center justify-between">
                 <span className="text-[#526078] dark:text-[#AAB7C9]">{t.operationTypeLabel}</span>
                 <span className="font-semibold text-[#142238] dark:text-[#F4F7FB]">
                   {getTransactionTypeLabel(type, lang)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between py-2 border-b border-[#DCE4ED]/70 dark:border-[#2A3A50]">
-                <span className="text-[#526078] dark:text-[#AAB7C9]">{t.transactionAmountLabel}</span>
+              <div className="py-3 flex items-center justify-between">
+                <span className="text-[#526078] dark:text-[#AAB7C9]">
+                  {t.transactionAmountLabel}
+                </span>
                 <span
                   className={`font-mono text-base font-bold tabular-nums ${
                     isDeposit
                       ? 'text-[#087E65] dark:text-[#25D6A0]'
-                      : 'text-[#142238] dark:text-[#F4F7FB]'
+                      : 'text-[#142238] dark:text-[#32B5FF]'
                   }`}
+                  dir="ltr"
                 >
                   {isDeposit ? '+' : '-'}
                   {formatMoney(amount, lang)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between py-2 border-b border-[#DCE4ED]/70 dark:border-[#2A3A50]">
+              <div className="py-3 flex items-center justify-between">
                 <span className="text-[#526078] dark:text-[#AAB7C9]">{t.currentBalanceLabel}</span>
                 <span className="font-mono text-[#142238] dark:text-[#F4F7FB] tabular-nums">
                   {formatMoney(currentBalance, lang)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between py-2 border-b border-[#DCE4ED]/70 dark:border-[#2A3A50]">
+              <div className="py-3 flex items-center justify-between">
                 <span className="text-[#526078] dark:text-[#AAB7C9]">{t.newBalanceLabel}</span>
                 <span className="font-mono font-bold text-[#142238] dark:text-[#F4F7FB] tabular-nums">
                   {formatMoney(projectedBalance, lang)}
@@ -111,8 +134,10 @@ export function ConfirmTransactionModal({
               </div>
 
               {!isDeposit && (
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-[#526078] dark:text-[#AAB7C9]">{t.dailyLimitImpactLabel}</span>
+                <div className="py-3 flex items-center justify-between">
+                  <span className="text-[#526078] dark:text-[#AAB7C9]">
+                    {t.dailyLimitImpactLabel}
+                  </span>
                   <span className="font-mono text-[#142238] dark:text-[#F4F7FB] tabular-nums">
                     {formatMoney(projectedDailyRemaining, lang)}
                   </span>
@@ -120,17 +145,18 @@ export function ConfirmTransactionModal({
               )}
 
               {errorMessage && (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 text-[#E45D65] text-xs">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
+                <div className="pt-3">
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 text-[#E45D65] text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{errorMessage}</span>
+                  </div>
                 </div>
               )}
             </div>
 
             <div className="flex items-center justify-end gap-3 px-6 py-4 bg-[#F4F7FB] dark:bg-[#1A2B43] border-t border-[#DCE4ED] dark:border-[#2A3A50]">
               <motion.button
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
+                whileTap={reduced ? undefined : { scale: 0.985 }}
                 type="button"
                 onClick={onCancel}
                 disabled={submitting}
@@ -139,8 +165,7 @@ export function ConfirmTransactionModal({
                 {t.cancel}
               </motion.button>
               <motion.button
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
+                whileTap={reduced ? undefined : { scale: 0.985 }}
                 type="button"
                 onClick={onConfirm}
                 disabled={submitting}
@@ -151,7 +176,7 @@ export function ConfirmTransactionModal({
               </motion.button>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

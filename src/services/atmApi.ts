@@ -22,12 +22,21 @@ export class ApiClientError extends Error {
 }
 
 let authToken: string | null = null;
+let unauthorizedHandler: ((code: string) => void) | null = null;
 
 export function setApiToken(token: string | null): void {
   authToken = token;
 }
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+export function setOnUnauthorized(handler: ((code: string) => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+async function request<T>(
+  url: string,
+  options: RequestInit = {},
+  isProtected = true,
+): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
@@ -36,10 +45,18 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiClientError(0, {
+      errorCode: 'NETWORK_ERROR',
+      message: 'Unable to reach the Teyra terminal server.',
+    });
+  }
 
   const data = await response.json().catch(() => ({
     errorCode: 'INTERNAL_ERROR',
@@ -47,26 +64,44 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }));
 
   if (!response.ok) {
-    throw new ApiClientError(response.status, data as ApiErrorPayload);
+    const payload = data as ApiErrorPayload;
+    if (
+      isProtected &&
+      response.status === 401 &&
+      (payload.errorCode === 'UNAUTHORIZED' || payload.errorCode === 'SESSION_EXPIRED') &&
+      unauthorizedHandler
+    ) {
+      unauthorizedHandler(payload.errorCode);
+    }
+    throw new ApiClientError(response.status, payload);
   }
 
   return data as T;
 }
 
 export const atmApi = {
-  getPublicAccounts: () => request<{ accounts: PublicAccountCard[] }>('/api/auth/accounts'),
+  getPublicAccounts: () =>
+    request<{ accounts: PublicAccountCard[] }>('/api/auth/accounts', {}, false),
 
   login: (accountId: string, pin: string) =>
-    request<AuthSessionResponse>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ accountId, pin }),
-    }),
+    request<AuthSessionResponse>(
+      '/api/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ accountId, pin }),
+      },
+      false,
+    ),
 
   unlockDemoAccount: (accountId: string) =>
-    request<{ account: PublicAccountCard }>('/api/auth/unlock-demo', {
-      method: 'POST',
-      body: JSON.stringify({ accountId }),
-    }),
+    request<{ account: PublicAccountCard }>(
+      '/api/auth/unlock-demo',
+      {
+        method: 'POST',
+        body: JSON.stringify({ accountId }),
+      },
+      false,
+    ),
 
   logout: () =>
     request<{ success: boolean }>('/api/auth/logout', {
