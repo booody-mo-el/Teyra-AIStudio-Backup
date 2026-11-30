@@ -10,7 +10,7 @@ import {
   Receipt,
   RefreshCw,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useMotionTemplate, useReducedMotion, useSpring } from 'motion/react';
 import { useState, type MouseEvent } from 'react';
 import { AnimatedCount, AnimatedMoney } from '../components/AnimatedNumber';
 import { FinancialFlowBackdrop } from '../components/FinancialFlowBackdrop';
@@ -57,7 +57,13 @@ export function OverviewPage({
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
   const [hideBalance, setHideBalance] = useState(false);
-  const [cardTilt, setCardTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
+  // Spring values keep pointer tracking off React's render cycle.
+  const rotateX = useSpring(0, TEYRA_SPRING);
+  const rotateY = useSpring(0, TEYRA_SPRING);
+  const pointerX = useSpring(50, { stiffness: 180, damping: 26 });
+  const pointerY = useSpring(50, { stiffness: 180, damping: 26 });
+  const glareOpacity = useSpring(0, { stiffness: 220, damping: 28 });
+  const cardGlare = useMotionTemplate`radial-gradient(260px circle at ${pointerX}% ${pointerY}%, rgba(98, 220, 235, 0.19), transparent 72%)`;
 
   const usedPercent = Math.min(
     100,
@@ -69,7 +75,11 @@ export function OverviewPage({
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    setCardTilt({ rx: -ny * 6, ry: nx * 8 });
+    rotateX.set(-ny * 6);
+    rotateY.set(nx * 8);
+    pointerX.set(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100);
+    pointerY.set(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100);
+    glareOpacity.set(1);
   };
 
   const quickActions: {
@@ -228,13 +238,22 @@ export function OverviewPage({
         {/* Interactive Parallax Teyra Vault Card */}
         <motion.div
           onMouseMove={handleCardMouseMove}
-          onMouseLeave={() => setCardTilt({ rx: 0, ry: 0 })}
-          animate={reduced ? undefined : { rotateX: cardTilt.rx, rotateY: cardTilt.ry }}
-          transition={TEYRA_SPRING}
-          style={{ transformPerspective: 900 }}
+          onMouseLeave={() => {
+            rotateX.set(0);
+            rotateY.set(0);
+            glareOpacity.set(0);
+          }}
+          style={reduced ? undefined : { rotateX, rotateY, transformPerspective: 900 }}
           className="lg:col-span-5 relative overflow-hidden teyra-vault-gradient text-[#F4F7FB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between min-h-[240px] border border-[#22344D] shadow-lg"
         >
           <FinancialFlowBackdrop variant="vault" rtl={lang === 'ar'} />
+          {!reduced && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[1] mix-blend-screen"
+              style={{ background: cardGlare, opacity: glareOpacity }}
+            />
+          )}
 
           <div
             aria-hidden="true"
