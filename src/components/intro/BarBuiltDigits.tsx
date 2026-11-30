@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { TEYRA_EASE } from '../motion/TeyraMotion';
 
 export type BarDigitsPhase = 'opening' | 'reveal' | 'brand' | 'exit';
@@ -67,11 +67,21 @@ const BAR_HEIGHT = 6;
 
 /**
  * Custom React + Motion bar-built digits implementation inspired by kinetic bar-slice numerals.
- * Constructs large bold numerals from staggered horizontal bar segments with a masked specular sweep.
+ * Uses SVG user-space x/width animations and useId() scoped mask/gradient IDs so bar origins
+ * and masks render identically across all browsers and viewport sizes without collisions.
  */
 export function BarBuiltDigits({ value = '404', phase }: BarBuiltDigitsProps) {
   const reduced = Boolean(useReducedMotion());
-  const digits = value.split('').filter((ch) => Boolean(DIGIT_BLUEPRINTS[ch]));
+  const rawUid = useId();
+  const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
+  const maskId = `teyra-bar-mask-${uid}`;
+  const sweepId = `teyra-bar-sweep-${uid}`;
+
+  const digits = useMemo(
+    () => value.split('').filter((ch) => Boolean(DIGIT_BLUEPRINTS[ch])),
+    [value],
+  );
+
   const totalWidth = digits.length * DIGIT_WIDTH + Math.max(0, digits.length - 1) * DIGIT_GAP;
   const totalHeight = 17 * ROW_PITCH + BAR_HEIGHT;
 
@@ -118,8 +128,8 @@ export function BarBuiltDigits({ value = '404', phase }: BarBuiltDigitsProps) {
 
   return (
     <div
-      className="relative w-full max-w-[580px] px-4 select-none"
-      style={{ filter: 'drop-shadow(0 10px 32px rgba(37, 214, 160, 0.14))' }}
+      className="relative w-full max-w-[330px] sm:max-w-[500px] md:max-w-[580px] px-2 sm:px-4 select-none"
+      style={{ filter: 'drop-shadow(0 10px 32px rgba(37, 214, 160, 0.16))' }}
       dir="ltr"
     >
       <svg
@@ -129,7 +139,7 @@ export function BarBuiltDigits({ value = '404', phase }: BarBuiltDigitsProps) {
         aria-label={value}
       >
         <defs>
-          <mask id="teyra-404-bar-mask">
+          <mask id={maskId}>
             <rect width={totalWidth} height={totalHeight} fill="black" />
             {flattenedBars.map((bar) => (
               <rect
@@ -144,7 +154,7 @@ export function BarBuiltDigits({ value = '404', phase }: BarBuiltDigitsProps) {
             ))}
           </mask>
 
-          <linearGradient id="teyra-404-sweep" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id={sweepId} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#25D6A0" stopOpacity="0" />
             <stop offset="32%" stopColor="#25D6A0" stopOpacity="0.9" />
             <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
@@ -170,66 +180,74 @@ export function BarBuiltDigits({ value = '404', phase }: BarBuiltDigitsProps) {
           })}
         </g>
 
-        {/* Animated Horizontal Construction Bars */}
+        {/* Animated Horizontal Construction Bars using native SVG coordinates */}
         <g>
           {flattenedBars.map((bar) => (
             <motion.rect
               key={bar.key}
-              x={bar.x}
               y={bar.y}
-              width={bar.w}
               height={BAR_HEIGHT}
               rx={1.6}
               initial={
                 reduced
-                  ? { scaleX: 1, opacity: 1, fill: '#E9FFF8' }
-                  : { scaleX: 0, opacity: 0.25, fill: bar.accentColor }
+                  ? { x: bar.x, width: bar.w, opacity: 1, fill: '#E9FFF8' }
+                  : {
+                      x: bar.fromRight ? bar.x + bar.w : bar.x,
+                      width: 0,
+                      opacity: 0.25,
+                      fill: bar.accentColor,
+                    }
               }
               animate={
                 isCollapsing
                   ? {
-                      scaleX: 0,
+                      x: bar.fromRight ? bar.x : bar.x + bar.w,
+                      width: 0,
                       opacity: 0,
                       fill: bar.accentColor,
                     }
                   : {
-                      scaleX: 1,
+                      x: bar.x,
+                      width: bar.w,
                       opacity: 1,
                       fill: '#E9FFF8',
                     }
               }
               transition={
                 reduced
-                  ? { duration: 0.2 }
+                  ? { duration: 0.18 }
                   : isCollapsing
                     ? {
-                        duration: 0.34,
-                        delay: (17 - bar.rowIdx) * 0.012,
+                        duration: 0.32,
+                        delay: (17 - bar.rowIdx) * 0.011,
                         ease: TEYRA_EASE,
                       }
                     : {
-                        scaleX: { duration: 0.46, delay: bar.delay, ease: TEYRA_EASE },
-                        opacity: { duration: 0.24, delay: bar.delay, ease: TEYRA_EASE },
+                        x: { duration: 0.46, delay: bar.delay, ease: TEYRA_EASE },
+                        width: { duration: 0.46, delay: bar.delay, ease: TEYRA_EASE },
+                        opacity: { duration: 0.22, delay: bar.delay, ease: TEYRA_EASE },
                         fill: { duration: 0.48, delay: bar.delay + 0.14, ease: TEYRA_EASE },
                       }
               }
-              style={{
-                transformBox: 'fill-box',
-                transformOrigin: bar.fromRight ? '100% 50%' : '0% 50%',
-              }}
             />
           ))}
         </g>
 
         {/* Scene 2 Specular Light Sweep clipped strictly to the assembled 404 bars */}
         {!reduced && phase === 'reveal' && (
-          <g mask="url(#teyra-404-bar-mask)">
+          <g mask={`url(#${maskId})`}>
             <motion.g
               initial={{ x: -150, opacity: 0.95 }}
               animate={{ x: totalWidth + 40, opacity: 0.95 }}
               transition={{ duration: 0.95, ease: TEYRA_EASE }}
             >
-              <rect x={0} y={-16} width={140} height={totalHeight + 32} fill="url(#teyra-404-sweep)" />
+              <rect
+                x={0}
+                y={-16}
+                width={140}
+                height={totalHeight + 32}
+                fill={`url(#${sweepId})`}
+              />
             </motion.g>
           </g>
         )}

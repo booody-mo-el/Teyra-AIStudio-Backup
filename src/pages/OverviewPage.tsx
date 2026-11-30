@@ -10,8 +10,8 @@ import {
   Receipt,
   RefreshCw,
 } from 'lucide-react';
-import { motion, useMotionTemplate, useReducedMotion, useSpring } from 'motion/react';
-import { useState, type MouseEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useState } from 'react';
 import { AnimatedCount, AnimatedMoney } from '../components/AnimatedNumber';
 import { FinancialFlowBackdrop } from '../components/FinancialFlowBackdrop';
 import {
@@ -19,9 +19,8 @@ import {
   StaggerContainer,
   StaggerItem,
   TEYRA_EASE,
-  TEYRA_SPRING,
 } from '../components/motion/TeyraMotion';
-import { TeyraLogo } from '../components/TeyraLogo';
+import { TeyraVaultCard } from '../components/TeyraVaultCard';
 import {
   formatDateTime,
   formatMoney,
@@ -57,30 +56,11 @@ export function OverviewPage({
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
   const [hideBalance, setHideBalance] = useState(false);
-  // Spring values keep pointer tracking off React's render cycle.
-  const rotateX = useSpring(0, TEYRA_SPRING);
-  const rotateY = useSpring(0, TEYRA_SPRING);
-  const pointerX = useSpring(50, { stiffness: 180, damping: 26 });
-  const pointerY = useSpring(50, { stiffness: 180, damping: 26 });
-  const glareOpacity = useSpring(0, { stiffness: 220, damping: 28 });
-  const cardGlare = useMotionTemplate`radial-gradient(260px circle at ${pointerX}% ${pointerY}%, rgba(98, 220, 235, 0.19), transparent 72%)`;
 
   const usedPercent = Math.min(
     100,
     Math.round((account.dailyWithdrawnToday / account.dailyLimit) * 100),
   );
-
-  const handleCardMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    if (reduced) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-    const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    rotateX.set(-ny * 6);
-    rotateY.set(nx * 8);
-    pointerX.set(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100);
-    pointerY.set(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100);
-    glareOpacity.set(1);
-  };
 
   const quickActions: {
     route: PageRoute;
@@ -153,22 +133,50 @@ export function OverviewPage({
         <p className="text-xs text-[#526078] dark:text-[#AAB7C9]">{t.overviewSubtitle}</p>
       </StaggerItem>
 
-      {/* Hero Asymmetric Composition: Open Balance Canvas + Teyra Vault Card */}
+      {/* Hero Asymmetric Composition: Interactive Balance Canvas + 3D Teyra Vault Card */}
       <StaggerItem className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <SpotlightSurface className="lg:col-span-7 teyra-surface-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-8">
+        <SpotlightSurface
+          glowColor="rgba(37, 214, 160, 0.13)"
+          secondaryGlowColor="rgba(98, 220, 235, 0.08)"
+          className="lg:col-span-7 teyra-surface-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-8"
+        >
           <FinancialFlowBackdrop variant="balance" rtl={lang === 'ar'} />
 
+          {/* Protective readability scrim behind balance typography */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FFFFFF]/85 via-[#FFFFFF]/40 to-transparent dark:from-[#142238]/85 dark:via-[#142238]/35 dark:to-transparent rtl:bg-gradient-to-l"
+          />
+
           <div className="relative z-10 flex items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold text-[#526078] dark:text-[#AAB7C9]">
                 {t.availableBalance}
               </p>
-              <div className="mt-2.5 font-mono text-4xl sm:text-[2.75rem] font-bold tracking-tight text-[#142238] dark:text-[#F4F7FB] tabular-nums leading-none">
-                {hideBalance ? (
-                  '•••••••• EGP'
-                ) : (
-                  <AnimatedMoney value={account.balance} lang={lang} />
-                )}
+              <div className="mt-2.5 min-h-[2.75rem] sm:min-h-[3.25rem] flex items-center font-mono text-4xl sm:text-[2.75rem] xl:text-[3rem] font-bold tracking-tight text-[#142238] dark:text-[#F4F7FB] tabular-nums leading-none">
+                <AnimatePresence mode="wait" initial={false}>
+                  {hideBalance ? (
+                    <motion.span
+                      key="balance-hidden"
+                      initial={reduced ? false : { opacity: 0, filter: 'blur(4px)' }}
+                      animate={{ opacity: 1, filter: 'blur(0px)' }}
+                      exit={reduced ? undefined : { opacity: 0, filter: 'blur(4px)' }}
+                      transition={{ duration: 0.18, ease: TEYRA_EASE }}
+                    >
+                      •••••••• EGP
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="balance-visible"
+                      initial={reduced ? false : { opacity: 0, filter: 'blur(4px)' }}
+                      animate={{ opacity: 1, filter: 'blur(0px)' }}
+                      exit={reduced ? undefined : { opacity: 0, filter: 'blur(4px)' }}
+                      transition={{ duration: 0.18, ease: TEYRA_EASE }}
+                    >
+                      <AnimatedMoney value={account.balance} lang={lang} />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </div>
               <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-[#526078] dark:text-[#AAB7C9]">
                 <span>
@@ -188,14 +196,14 @@ export function OverviewPage({
               whileTap={reduced ? undefined : { scale: 0.97 }}
               type="button"
               onClick={() => setHideBalance((prev) => !prev)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#142238] dark:text-[#F4F7FB] bg-[#F4F7FB] dark:bg-[#1A2B43] border border-[#DCE4ED] dark:border-[#2A3A50] rounded-xl hover:bg-[#EDF2F8] dark:hover:bg-[#223654] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#142238] dark:text-[#F4F7FB] bg-[#F4F7FB]/90 dark:bg-[#1A2B43]/90 border border-[#DCE4ED] dark:border-[#2A3A50] rounded-xl hover:bg-[#EDF2F8] dark:hover:bg-[#223654] hover:border-[#25D6A0]/50 transition-colors whitespace-nowrap shrink-0"
             >
               {hideBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               <span>{hideBalance ? t.showBalance : t.hideBalance}</span>
             </motion.button>
           </div>
 
-          {/* Hairline-separated Daily Withdrawal Limit Gauge */}
+          {/* Hairline-separated Daily Withdrawal Limit Gauge (viewport-triggered) */}
           <div className="relative z-10 pt-6 border-t border-[#DCE4ED] dark:border-[#2A3A50] space-y-3">
             <div className="flex items-center justify-between text-xs sm:text-sm">
               <span className="font-bold text-[#142238] dark:text-[#F4F7FB]">
@@ -206,20 +214,26 @@ export function OverviewPage({
                 {formatMoney(account.dailyLimit, lang)}
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-[#EDF2F8] dark:bg-[#1A2B43] overflow-hidden">
+            <div className="relative h-2.5 w-full rounded-full bg-[#E8EFF7] dark:bg-[#101C2F] ring-1 ring-inset ring-[#DCE4ED]/80 dark:ring-white/8 overflow-hidden">
               <motion.div
                 initial={reduced ? false : { scaleX: 0 }}
-                animate={{ scaleX: Math.max(0.02, usedPercent / 100) }}
-                transition={reduced ? { duration: 0.01 } : { duration: 0.65, ease: TEYRA_EASE }}
+                whileInView={{ scaleX: Math.max(0.02, usedPercent / 100) }}
+                viewport={{ once: true, amount: 0.35 }}
+                transition={reduced ? { duration: 0.01 } : { duration: 0.78, ease: TEYRA_EASE }}
                 style={{ transformOrigin: lang === 'ar' ? 'right' : 'left' }}
-                className={`h-full w-full rounded-full ${
+                className={`relative h-full w-full rounded-full ${
                   usedPercent >= 90
                     ? 'bg-gradient-to-r from-[#E9A23B] to-[#F27A6E]'
                     : usedPercent >= 70
                       ? 'bg-gradient-to-r from-[#25D6A0] to-[#E9A23B]'
                       : 'bg-gradient-to-r from-[#25D6A0] to-[#62DCEB]'
                 }`}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-white/40"
+                />
+              </motion.div>
             </div>
             <div className="flex items-center justify-between text-xs text-[#526078] dark:text-[#AAB7C9]">
               <span>
@@ -229,74 +243,14 @@ export function OverviewPage({
                 </strong>
               </span>
               <span className="font-mono tabular-nums text-[#087E65] dark:text-[#62DCEB] font-semibold">
-                {usedPercent}%
+                <AnimatedCount value={usedPercent} lang={lang} />%
               </span>
             </div>
           </div>
         </SpotlightSurface>
 
-        {/* Interactive Parallax Teyra Vault Card */}
-        <motion.div
-          onMouseMove={handleCardMouseMove}
-          onMouseLeave={() => {
-            rotateX.set(0);
-            rotateY.set(0);
-            glareOpacity.set(0);
-          }}
-          style={reduced ? undefined : { rotateX, rotateY, transformPerspective: 900 }}
-          className="lg:col-span-5 relative overflow-hidden teyra-vault-gradient text-[#F4F7FB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between min-h-[240px] border border-[#22344D] shadow-lg"
-        >
-          <FinancialFlowBackdrop variant="vault" rtl={lang === 'ar'} />
-          {!reduced && (
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-[1] mix-blend-screen"
-              style={{ background: cardGlare, opacity: glareOpacity }}
-            />
-          )}
-
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#25D6A0] via-[#62DCEB] to-[#8366F2]"
-          />
-
-          <div className="relative z-10 flex items-start justify-between gap-3">
-            <div>
-              <TeyraLogo size="sm" onDark />
-              <p className="text-xs text-[#62DCEB] font-medium mt-1.5">
-                {account.accountType === 'checking' ? t.checkingAccount : t.savingsAccount}
-              </p>
-            </div>
-            <span className="text-[11px] font-mono tracking-wider text-[#62DCEB]/85 uppercase">
-              {t.brand}
-            </span>
-          </div>
-
-          <div className="relative z-10 my-5">
-            <div className="w-10 h-7 rounded-md border border-[#25D6A0]/45 bg-gradient-to-br from-[#25D6A0]/30 to-[#087E65]/40 mb-3" />
-            <p
-              className="font-mono text-lg sm:text-xl tracking-widest text-[#F4F7FB] tabular-nums"
-              dir="ltr"
-            >
-              {account.maskedCard}
-            </p>
-          </div>
-
-          <div className="relative z-10 flex items-end justify-between text-xs pt-3 border-t border-white/10">
-            <div>
-              <p className="text-[#AAB7C9]">{t.cardHolder}</p>
-              <p className="mt-0.5 text-sm font-semibold text-[#F4F7FB]">
-                {lang === 'ar' ? account.holderNameAr : account.holderNameEn}
-              </p>
-            </div>
-            <div className="text-end">
-              <p className="text-[#AAB7C9]">{t.totalOperations}</p>
-              <p className="mt-0.5 text-sm font-semibold text-[#25D6A0]">
-                <AnimatedCount value={account.totalTransactions} lang={lang} />
-              </p>
-            </div>
-          </div>
-        </motion.div>
+        {/* Advanced 3D Interactive Teyra Vault Card */}
+        <TeyraVaultCard account={account} lang={lang} className="lg:col-span-5 h-full" />
       </StaggerItem>
 
       {/* Unified Terminal Services Ribbon (Single-surface hairline grid instead of 4 generic cloned boxes) */}

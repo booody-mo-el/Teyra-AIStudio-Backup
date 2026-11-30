@@ -1,6 +1,11 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppShell } from './components/AppShell';
+import type { BarDigitsPhase } from './components/intro/BarBuiltDigits';
+import {
+  IntroDevDiagnostic,
+  type IntroDiagnosticState,
+} from './components/intro/IntroDevDiagnostic';
 import { TeyraIntro } from './components/intro/TeyraIntro';
 import { TEYRA_EASE } from './components/motion/TeyraMotion';
 import { CurrencyPage } from './pages/CurrencyPage';
@@ -25,6 +30,9 @@ import type {
 const LANG_STORAGE_KEY = 'teyra_atm_lang';
 const THEME_STORAGE_KEY = 'teyra_atm_theme';
 const INTRO_SESSION_KEY = 'teyra_intro_seen';
+
+type IntroStatus = 'playing' | 'completed' | 'skipped';
+type IntroTriggerReason = 'first-visit' | 'query-param' | 'settings-replay' | 'session-seen';
 
 class IntroErrorBoundary extends Component<
   { children: ReactNode; onFail: () => void },
@@ -75,33 +83,54 @@ function hasIntroPreviewParam(): boolean {
   }
 }
 
-function readIntroSeen(): boolean {
-  if (hasIntroPreviewParam()) {
-    return false;
-  }
+function safeReadIntroSeen(): boolean {
   try {
-    return sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
+    return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
   } catch {
     return false;
   }
 }
 
-function markIntroSeen(): void {
+function safeMarkIntroSeen(): void {
   if (hasIntroPreviewParam()) {
     return;
   }
   try {
-    sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
   } catch {
-    // Ignore storage write restrictions
+    // Ignore storage write restrictions when sessionStorage is unavailable
   }
+}
+
+function resolveInitialIntroBoot(): {
+  status: IntroStatus;
+  triggerReason: IntroTriggerReason;
+  requested: boolean;
+} {
+  if (hasIntroPreviewParam()) {
+    return { status: 'playing', triggerReason: 'query-param', requested: true };
+  }
+  if (safeReadIntroSeen()) {
+    return { status: 'completed', triggerReason: 'session-seen', requested: false };
+  }
+  return { status: 'playing', triggerReason: 'first-visit', requested: true };
 }
 
 export default function App() {
   const [lang, setLangState] = useState<Language>(readStoredLanguage);
   const [theme, setThemeState] = useState<ThemeMode>(readStoredTheme);
-  const [showIntro, setShowIntro] = useState<boolean>(() => !readIntroSeen());
+
+  const [initialBoot] = useState(resolveInitialIntroBoot);
+  const [introStatus, setIntroStatus] = useState<IntroStatus>(initialBoot.status);
+  const [introTriggerReason, setIntroTriggerReason] = useState<IntroTriggerReason>(
+    initialBoot.triggerReason,
+  );
+  const [introRequested, setIntroRequested] = useState<boolean>(initialBoot.requested);
+  const [introPhase, setIntroPhase] = useState<BarDigitsPhase | 'idle'>(() =>
+    initialBoot.status === 'playing' ? 'opening' : 'idle',
+  );
   const [introReplayKey, setIntroReplayKey] = useState<number>(0);
+
   const [account, setAccount] = useState<AccountOverview | null>(null);
   const [recentTransactions, setRecentTransactions] = useState<TransactionReceipt[]>([]);
   const [route, setRoute] = useState<PageRoute>('overview');
@@ -147,14 +176,24 @@ export default function App() {
     return () => setOnUnauthorized(null);
   }, []);
 
-  const handleIntroComplete = useCallback(() => {
-    markIntroSeen();
-    setShowIntro(false);
+  const handleIntroComplete = useCallback((reason: 'completed' | 'skipped') => {
+    safeMarkIntroSeen();
+    setIntroPhase('idle');
+    setIntroStatus(reason);
+  }, []);
+
+  const handleIntroErrorFallback = useCallback(() => {
+    safeMarkIntroSeen();
+    setIntroPhase('idle');
+    setIntroStatus('skipped');
   }, []);
 
   const handleReplayIntro = useCallback(() => {
+    setIntroRequested(true);
+    setIntroTriggerReason('settings-replay');
+    setIntroPhase('opening');
     setIntroReplayKey((k) => k + 1);
-    setShowIntro(true);
+    setIntroStatus('playing');
   }, []);
 
   const refreshOverviewData = useCallback(async () => {
@@ -195,8 +234,9 @@ export default function App() {
   };
 
   const handleAuthenticated = async (session: AuthSessionResponse) => {
-    markIntroSeen();
-    setShowIntro(false);
+    safeMarkIntroSeen();
+    setIntroStatus('completed');
+    setIntroPhase('idle');
     setSessionNotice(null);
     setOverviewError(null);
     setApiToken(session.token);
@@ -246,115 +286,127 @@ export default function App() {
     setRecentTransactions((prev) => [receipt, ...prev]);
   };
 
+  const isIntroPlaying = introStatus === 'playing';
+
+  const diagnostic: IntroDiagnosticState = {
+    requested: introRequested,
+    triggerReason: introTriggerReason,
+    mounted: isIntroPlaying,
+    phase: introPhase,
+    completed: introStatus === 'completed',
+    skipped: introStatus === 'skipped',
+  };
+
   return (
     <MotionConfig reducedMotion="user">
-      <AnimatePresence>
-        {showIntro && (
-          <IntroErrorBoundary key={`intro-eb-${introReplayKey}`} onFail={handleIntroComplete}>
-            <TeyraIntro
-              key={`teyra-intro-${introReplayKey}`}
-              lang={lang}
-              onComplete={handleIntroComplete}
-            />
-          </IntroErrorBoundary>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence mode="wait">
-        {!account ? (
-          <motion.div
-            key="login-view"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.99 }}
-            transition={{ duration: 0.32, ease: TEYRA_EASE }}
-          >
-            <LoginPage
-              lang={lang}
-              theme={theme}
-              introActive={showIntro}
-              sessionNotice={sessionNotice}
-              onClearSessionNotice={() => setSessionNotice(null)}
-              onToggleLanguage={toggleLanguage}
-              onToggleTheme={toggleTheme}
-              onAuthenticated={handleAuthenticated}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="authenticated-view"
-            initial={{ opacity: 0, scale: 0.99, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.34, ease: TEYRA_EASE }}
-          >
-            <AppShell
-              lang={lang}
-              theme={theme}
-              account={account}
-              activeRoute={route}
-              onNavigate={(next) => handleNavigate(next)}
-              onToggleLanguage={toggleLanguage}
-              onToggleTheme={toggleTheme}
-              onLogout={handleLogout}
+      {isIntroPlaying ? (
+        /* Startup Screen Mode: Intro is the ONLY mounted application view (no LoginPage or WebGL behind it) */
+        <IntroErrorBoundary key={`intro-eb-${introReplayKey}`} onFail={handleIntroErrorFallback}>
+          <TeyraIntro
+            key={`teyra-intro-${introReplayKey}`}
+            lang={lang}
+            onPhaseChange={setIntroPhase}
+            onComplete={handleIntroComplete}
+          />
+        </IntroErrorBoundary>
+      ) : (
+        <AnimatePresence mode="wait">
+          {!account ? (
+            <motion.div
+              key="login-view"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.99 }}
+              transition={{ duration: 0.28, ease: TEYRA_EASE }}
             >
-              {route === 'overview' && (
-                <OverviewPage
-                  lang={lang}
-                  account={account}
-                  recentTransactions={recentTransactions}
-                  refreshError={overviewError}
-                  onRetryRefresh={() => void refreshOverviewData()}
-                  onNavigate={handleNavigate}
-                />
-              )}
+              <LoginPage
+                lang={lang}
+                theme={theme}
+                sessionNotice={sessionNotice}
+                onClearSessionNotice={() => setSessionNotice(null)}
+                onToggleLanguage={toggleLanguage}
+                onToggleTheme={toggleTheme}
+                onAuthenticated={handleAuthenticated}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="authenticated-view"
+              initial={{ opacity: 0, scale: 0.99, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.34, ease: TEYRA_EASE }}
+            >
+              <AppShell
+                lang={lang}
+                theme={theme}
+                account={account}
+                activeRoute={route}
+                onNavigate={(next) => handleNavigate(next)}
+                onToggleLanguage={toggleLanguage}
+                onToggleTheme={toggleTheme}
+                onLogout={handleLogout}
+              >
+                {route === 'overview' && (
+                  <OverviewPage
+                    lang={lang}
+                    account={account}
+                    recentTransactions={recentTransactions}
+                    refreshError={overviewError}
+                    onRetryRefresh={() => void refreshOverviewData()}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {route === 'deposit' && (
-                <DepositPage
-                  lang={lang}
-                  account={account}
-                  onBalanceUpdated={handleBalanceUpdated}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {route === 'deposit' && (
+                  <DepositPage
+                    lang={lang}
+                    account={account}
+                    onBalanceUpdated={handleBalanceUpdated}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {route === 'withdraw' && (
-                <WithdrawPage
-                  lang={lang}
-                  account={account}
-                  onBalanceUpdated={handleBalanceUpdated}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {route === 'withdraw' && (
+                  <WithdrawPage
+                    lang={lang}
+                    account={account}
+                    onBalanceUpdated={handleBalanceUpdated}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {route === 'receipts' && (
-                <ReceiptsPage
-                  lang={lang}
-                  initialSelectedId={selectedReceiptId}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {route === 'receipts' && (
+                  <ReceiptsPage
+                    lang={lang}
+                    initialSelectedId={selectedReceiptId}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {route === 'summary' && <SummaryPage lang={lang} onNavigate={handleNavigate} />}
+                {route === 'summary' && <SummaryPage lang={lang} onNavigate={handleNavigate} />}
 
-              {route === 'currency' && (
-                <CurrencyPage lang={lang} account={account} onNavigate={handleNavigate} />
-              )}
+                {route === 'currency' && (
+                  <CurrencyPage lang={lang} account={account} onNavigate={handleNavigate} />
+                )}
 
-              {route === 'settings' && (
-                <SettingsPage
-                  lang={lang}
-                  theme={theme}
-                  onSetLanguage={setLanguage}
-                  onSetTheme={setTheme}
-                  onReplayIntro={handleReplayIntro}
-                  onNavigate={handleNavigate}
-                />
-              )}
-            </AppShell>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                {route === 'settings' && (
+                  <SettingsPage
+                    lang={lang}
+                    theme={theme}
+                    onSetLanguage={setLanguage}
+                    onSetTheme={setTheme}
+                    onReplayIntro={handleReplayIntro}
+                    onNavigate={handleNavigate}
+                  />
+                )}
+              </AppShell>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+
+      {import.meta.env.DEV && <IntroDevDiagnostic diagnostic={diagnostic} />}
     </MotionConfig>
   );
 }

@@ -1,5 +1,12 @@
-import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  type HTMLMotionProps,
+} from 'motion/react';
+import { useRef, type MouseEvent, type ReactNode } from 'react';
 
 export const TEYRA_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -80,49 +87,89 @@ interface SpotlightSurfaceProps {
   children: ReactNode;
   className?: string;
   glowColor?: string;
+  secondaryGlowColor?: string;
 }
 
+const SPOTLIGHT_SPRING = {
+  stiffness: 220,
+  damping: 28,
+  mass: 0.55,
+} as const;
+
+const OPACITY_SPRING = {
+  stiffness: 180,
+  damping: 26,
+} as const;
+
 /**
- * Cursor-responsive subtle specular spotlight for key fintech hero surfaces.
- * Uses compositor-friendly opacity + radial gradient without layout shifts.
+ * Spring-smoothed cursor-responsive specular spotlight and perimeter edge sheen
+ * for key fintech hero surfaces. Uses MotionValues so pointer tracking never
+ * triggers React re-renders.
  */
 export function SpotlightSurface({
   children,
   className = '',
-  glowColor = 'rgba(37, 214, 160, 0.11)',
+  glowColor = 'rgba(37, 214, 160, 0.13)',
+  secondaryGlowColor = 'rgba(98, 220, 235, 0.07)',
 }: SpotlightSurfaceProps) {
   const reduced = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [spot, setSpot] = useState<{ x: number; y: number; active: boolean }>({
-    x: 50,
-    y: 50,
-    active: false,
-  });
+
+  const rawX = useMotionValue(240);
+  const rawY = useMotionValue(120);
+  const rawOpacity = useMotionValue(0);
+
+  const smoothX = useSpring(rawX, SPOTLIGHT_SPRING);
+  const smoothY = useSpring(rawY, SPOTLIGHT_SPRING);
+  const smoothOpacity = useSpring(rawOpacity, OPACITY_SPRING);
+
+  const surfaceSpotlight = useMotionTemplate`radial-gradient(460px circle at ${smoothX}px ${smoothY}px, ${glowColor}, ${secondaryGlowColor} 38%, transparent 72%)`;
+  const borderSpotlight = useMotionTemplate`radial-gradient(280px circle at ${smoothX}px ${smoothY}px, rgba(37, 214, 160, 0.38), rgba(98, 220, 235, 0.20) 44%, transparent 75%)`;
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (reduced || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
-    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
-    setSpot({ x, y, active: true });
+    rawX.set(e.clientX - rect.left);
+    rawY.set(e.clientY - rect.top);
+    rawOpacity.set(1);
+  };
+
+  const handleMouseLeave = () => {
+    rawOpacity.set(0);
   };
 
   return (
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      onMouseLeave={() => setSpot((prev) => ({ ...prev, active: false }))}
+      onMouseLeave={handleMouseLeave}
       className={`relative overflow-hidden ${className}`}
     >
       {!reduced && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-          style={{
-            opacity: spot.active ? 1 : 0,
-            background: `radial-gradient(420px circle at ${spot.x}% ${spot.y}%, ${glowColor}, transparent 72%)`,
-          }}
-        />
+        <>
+          {/* Spring-tracked ambient specular pool */}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: smoothOpacity,
+              background: surfaceSpotlight,
+            }}
+          />
+
+          {/* Precision 1px perimeter border illumination */}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[inherit] p-[1px]"
+            style={{
+              opacity: smoothOpacity,
+              background: borderSpotlight,
+              WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+            }}
+          />
+        </>
       )}
       {children}
     </div>
