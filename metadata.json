@@ -1,0 +1,6 @@
+{
+  "name": "NileReserve ATM",
+  "description": "A bilingual Arabic and English ATM banking application with PIN security, daily withdrawal limits, currency conversion, receipts, and account analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

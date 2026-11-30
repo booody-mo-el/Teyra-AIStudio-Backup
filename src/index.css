@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --teyra-bg: #F4F7FB;
+  --teyra-surface: #FFFFFF;
+  --teyra-elevated: #EDF2F8;
+  --teyra-text: #142238;
+  --teyra-muted: #526078;
+  --teyra-border: #DCE4ED;
+  --teyra-mint: #25D6A0;
+  --teyra-emerald: #087E65;
+  --teyra-cyan: #62DCEB;
+}
+
+.dark {
+  --teyra-bg: #0B1220;
+  --teyra-surface: #142238;
+  --teyra-elevated: #1A2B43;
+  --teyra-text: #F4F7FB;
+  --teyra-muted: #AAB7C9;
+  --teyra-border: #2A3A50;
+  --teyra-mint: #25D6A0;
+  --teyra-emerald: #087E65;
+  --teyra-cyan: #62DCEB;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--teyra-bg);
+    color: var(--teyra-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[dir="rtl"] {
+    font-family: "IBM Plex Sans Arabic", "Manrope", system-ui, sans-serif;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] .font-display {
+    font-family: "IBM Plex Sans Arabic", "Manrope", sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #142238 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-card {
+    box-shadow: none !important;
+    border: 1px solid #DCE4ED !important;
+    background: #ffffff !important;
+    color: #142238 !important;
+  }
+}
