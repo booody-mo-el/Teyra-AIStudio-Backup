@@ -89,6 +89,32 @@
     linear-gradient(145deg, #0E192B 0%, #142238 52%, #0B1424 100%);
 }
 
+@keyframes teyra-shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+@keyframes teyra-border-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.teyra-shimmer-sweep {
+  animation: teyra-shimmer-sweep 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.teyra-border-spin {
+  animation: teyra-border-spin 7s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
