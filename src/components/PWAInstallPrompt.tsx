@@ -67,9 +67,10 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
-    // iOS Safari does not expose beforeinstallprompt; show the native Add to Home Screen steps instead.
+    // Show the branded in-app invitation on every platform. Browsers that expose
+    // beforeinstallprompt use the native install sheet; others get platform steps.
     const fallbackTimer = window.setTimeout(() => {
-      if (ios && !isInstalled()) setVisible(true);
+      if (!isInstalled()) setVisible(true);
     }, 4200);
 
     return () => {
