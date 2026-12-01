@@ -55,10 +55,35 @@ export function LoginPage({
 }: LoginPageProps) {
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
-  const [accounts, setAccounts] = useState<PublicAccountCard[]>([]);
+  // Static demo-card presentation keeps the selector visible even when the
+  // public accounts endpoint is unavailable. Authentication is STILL verified
+  // by the server in handleSubmit; these objects never grant access by themselves.
+  const demoAccounts: PublicAccountCard[] = [
+    {
+      accountId: '1001',
+      maskedCard: '4532 •••• •••• 9904',
+      holderNameEn: 'Yassin El-Masry',
+      holderNameAr: 'ياسين المصري',
+      accountType: 'checking',
+      isLocked: false,
+      failedAttempts: 0,
+      maxAttempts: 3,
+    },
+    {
+      accountId: '1002',
+      maskedCard: '5412 •••• •••• 3188',
+      holderNameEn: 'Nadia Mansour',
+      holderNameAr: 'نادية منصور',
+      accountType: 'savings',
+      isLocked: false,
+      failedAttempts: 0,
+      maxAttempts: 3,
+    },
+  ];
+  const [accounts, setAccounts] = useState<PublicAccountCard[]>(demoAccounts);
   const [selectedId, setSelectedId] = useState<string>('1001');
   const [pin, setPin] = useState<string>('');
-  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(true);
+  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(false);
   const [accountsError, setAccountsError] = useState<ApiErrorPayload | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [unlocking, setUnlocking] = useState<boolean>(false);
@@ -79,15 +104,11 @@ export function LoginPage({
           ? current
           : data.accounts[0]?.accountId ?? '1001',
       );
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setAccountsError(err.payload);
-      } else {
-        setAccountsError({
-          errorCode: 'NETWORK_ERROR',
-          message: 'Could not load demo accounts.',
-        });
-      }
+    } catch {
+      // Keep the two visible demo cards as a presentation fallback.
+      // Do not fake authentication: the PIN is checked by atmApi.login below.
+      setAccounts(demoAccounts);
+      setAccountsError(null);
     } finally {
       setLoadingAccounts(false);
     }
