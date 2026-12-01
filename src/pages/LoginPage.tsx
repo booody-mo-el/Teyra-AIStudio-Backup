@@ -70,10 +70,23 @@ export function LoginPage({
     setAccountsError(null);
     try {
       const data = await atmApi.getPublicAccounts();
-      setAccounts(data.accounts);
+      // Validate the runtime API payload before reading accounts.length.
+      // A successful HTTP response can still contain an unexpected JSON shape.
+      const publicAccounts = Array.isArray(data?.accounts) ? data.accounts : [];
+
+      if (!Array.isArray(data?.accounts)) {
+        setAccounts([]);
+        setAccountsError({
+          errorCode: 'INVALID_RESPONSE',
+          message: 'The terminal returned an unexpected accounts response.',
+        });
+        return;
+      }
+
+      setAccounts(publicAccounts);
       setSelectedId((prev) =>
-        data.accounts.length > 0 && !data.accounts.some((a) => a.accountId === prev)
-          ? data.accounts[0].accountId
+        publicAccounts.length > 0 && !publicAccounts.some((a) => a.accountId === prev)
+          ? publicAccounts[0].accountId
           : prev,
       );
     } catch (err) {
