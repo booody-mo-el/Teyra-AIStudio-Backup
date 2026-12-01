@@ -98,11 +98,12 @@ export function LoginPage({
       if (!Array.isArray(data?.accounts)) {
         throw new Error('Invalid accounts response from the terminal.');
       }
-      setAccounts(data.accounts);
+      const availableAccounts = data.accounts.length > 0 ? data.accounts : demoAccounts;
+      setAccounts(availableAccounts);
       setSelectedId((current) =>
-        data.accounts.some((account) => account.accountId === current)
+        availableAccounts.some((account) => account.accountId === current)
           ? current
-          : data.accounts[0]?.accountId ?? '1001',
+          : availableAccounts[0]?.accountId ?? '1001',
       );
     } catch {
       // Keep the two visible demo cards as a presentation fallback.
