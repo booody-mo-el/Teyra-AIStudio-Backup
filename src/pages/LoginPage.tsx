@@ -7,7 +7,6 @@ import {
   Info,
   Lock,
   Moon,
-  RefreshCw,
   ShieldCheck,
   Sun,
   Unlock,
@@ -506,22 +505,6 @@ export function LoginPage({
                       })}
                     </div>
 
-                    {accountsError && (
-                      <div className="p-3 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 flex flex-wrap items-center justify-between gap-2.5">
-                        <div className="flex items-start gap-2 text-xs text-[#E45D65]">
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>{t.accountsLoadError}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void loadAccounts(false)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1220] bg-[#25D6A0] rounded-lg hover:bg-[#1fc290] transition-colors shrink-0"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          <span>{t.retry}</span>
-                        </button>
-                      </div>
-                    )}
                   </div>
 
                   {/* PIN Authentication or Lock Recovery */}
