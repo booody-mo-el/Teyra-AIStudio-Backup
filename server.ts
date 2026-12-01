@@ -16,6 +16,13 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 app.use(express.json({ limit: '64kb' }));
 
+// Authentication and account state must never be served from a browser/proxy cache.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
+
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
@@ -39,7 +46,13 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
+  try {
+    const accounts = atmEngine.listPublicAccounts();
+    res.status(200).json({ status: 'ok', service: 'teyra-api', accountsReady: accounts.length === 2 });
+  } catch (err) {
+    console.error('Teyra health check failed:', err);
+    res.status(503).json({ status: 'error', service: 'teyra-api' });
+  }
 });
 
 // Public login endpoints (no PINs or balances returned)
