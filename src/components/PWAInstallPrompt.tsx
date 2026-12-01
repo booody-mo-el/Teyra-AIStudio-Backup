@@ -97,7 +97,6 @@ export function PWAInstallPrompt({ lang, enabled }: { lang: 'ar' | 'en'; enabled
           animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
           exit={{ opacity: 0, y: 18, scale: 0.97 }}
           transition={{ duration: reduced ? 0.16 : 0.55, ease: [0.16, 1, 0.3, 1] }}
-          style={{ transformPerspective: 1000 }}
           dir={ar ? 'rtl' : 'ltr'}
           role="dialog"
           aria-label={ar ? 'تثبيت تطبيق تيرا' : 'Install Teyra'}
