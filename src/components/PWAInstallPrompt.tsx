@@ -31,7 +31,7 @@ export function PWAInstallPrompt({ lang, enabled }: { lang: 'ar' | 'en'; enabled
   const ar = lang === 'ar';
 
   useEffect(() => {
-    if (!enabled || isStandalone()) return;
+    if (isStandalone()) return;
     setIos(isIOS());
 
     const onBeforeInstall = (event: Event) => {
@@ -47,13 +47,15 @@ export function PWAInstallPrompt({ lang, enabled }: { lang: 'ar' | 'en'; enabled
     window.addEventListener('appinstalled', onInstalled);
 
     let timer = 0;
-    try {
-      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
-      if (Date.now() - dismissedAt > DISMISS_FOR) {
+    if (enabled) {
+      try {
+        const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+        if (Date.now() - dismissedAt > DISMISS_FOR) {
+          timer = window.setTimeout(() => setVisible(true), 1200);
+        }
+      } catch {
         timer = window.setTimeout(() => setVisible(true), 1200);
       }
-    } catch {
-      timer = window.setTimeout(() => setVisible(true), 1200);
     }
 
     return () => {
