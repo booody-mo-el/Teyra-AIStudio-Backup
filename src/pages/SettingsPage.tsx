@@ -58,7 +58,7 @@ export function SettingsPage({
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!/^\d{4}$/.test(newPin)) {
+    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) {
       setErrorMsg(t.errors.INVALID_PIN_FORMAT);
       return;
     }

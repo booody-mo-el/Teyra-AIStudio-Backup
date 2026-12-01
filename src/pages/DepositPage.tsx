@@ -34,9 +34,15 @@ export function DepositPage({
   const [modalError, setModalError] = useState<string | null>(null);
   const [completedReceipt, setCompletedReceipt] = useState<TransactionReceipt | null>(null);
 
-  const parsedAmount = Number(amountInput);
+  const rawAmount = Number(amountInput);
+  const parsedAmount =
+    amountInput.trim() !== '' && Number.isFinite(rawAmount)
+      ? Math.round(rawAmount * 100) / 100
+      : NaN;
   const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const projectedBalance = isValidAmount ? account.balance + parsedAmount : account.balance;
+  const projectedBalance = isValidAmount
+    ? Math.round((account.balance + parsedAmount) * 100) / 100
+    : account.balance;
 
   const handleReview = (e: FormEvent) => {
     e.preventDefault();

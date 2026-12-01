@@ -72,6 +72,10 @@ export function SummaryPage({ lang, onNavigate }: SummaryPageProps) {
 
   const handleExportCsv = () => {
     if (transactions.length === 0) return;
+    const escapeCsvCell = (raw: string): string => {
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const header = [
       'Reference',
       'Date',
@@ -90,7 +94,9 @@ export function SummaryPage({ lang, onNavigate }: SummaryPageProps) {
       tx.balanceAfter.toFixed(2),
       tx.terminalId,
     ]);
-    const csv = [header, ...rows].map((row) => row.join(',')).join('\n');
+    const csv = [header, ...rows]
+      .map((row) => row.map((cell) => escapeCsvCell(String(cell))).join(','))
+      .join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -153,12 +159,15 @@ export function SummaryPage({ lang, onNavigate }: SummaryPageProps) {
     ...summary.dailySeries.flatMap((d) => [d.deposits, d.withdrawals]),
   );
 
-  const totalVolume = Math.max(1, summary.totalDeposited + summary.totalWithdrawn);
-  const depositPct = Math.round((summary.totalDeposited / totalVolume) * 100);
-  const standardWithdrawalPct = Math.round(
-    (summary.totalStandardWithdrawals / totalVolume) * 100,
-  );
-  const quickCashPct = Math.max(0, 100 - depositPct - standardWithdrawalPct);
+  const rawTotalVolume = summary.totalDeposited + summary.totalWithdrawn;
+  const depositPct =
+    rawTotalVolume > 0 ? Math.round((summary.totalDeposited / rawTotalVolume) * 100) : 0;
+  const standardWithdrawalPct =
+    rawTotalVolume > 0
+      ? Math.round((summary.totalStandardWithdrawals / rawTotalVolume) * 100)
+      : 0;
+  const quickCashPct =
+    rawTotalVolume > 0 ? Math.max(0, 100 - depositPct - standardWithdrawalPct) : 0;
 
   const ringRadius = 46;
   const ringCirc = 2 * Math.PI * ringRadius;

@@ -1,6 +1,6 @@
 import { Check, Copy, Printer } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   formatDateTime,
   formatMoney,
@@ -21,13 +21,28 @@ export function ReceiptCard({ receipt, lang, highlightSuccess = false }: Receipt
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const isDeposit = receipt.type === 'deposit';
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(receipt.referenceCode);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // Ignore clipboard failure in restricted frames
     }

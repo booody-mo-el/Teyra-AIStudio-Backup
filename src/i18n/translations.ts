@@ -60,6 +60,8 @@ export const translations = {
     authenticating: 'Verifying PIN...',
     accountLockedBadge: 'Card Locked',
     accountActiveBadge: 'Active',
+    accountSyncingBadge: 'Syncing...',
+    accountOfflineBadge: 'Status Unverified',
     checkingAccount: 'Demo Checking',
     savingsAccount: 'Demo Savings',
     attemptsRemaining: 'Attempts remaining before lock',
@@ -235,6 +237,8 @@ export const translations = {
 
     // Errors
     errors: {
+      INVALID_INPUT: 'Please check your submitted input and try again.',
+      ACCOUNT_NOT_FOUND: 'Selected demo account was not found.',
       INVALID_PIN: 'Incorrect PIN. Please check your digits and try again.',
       ACCOUNT_LOCKED: 'Demo card locked after 3 incorrect PIN attempts.',
       INVALID_PIN_FORMAT: 'PIN must be exactly 4 numeric digits.',
@@ -245,8 +249,11 @@ export const translations = {
       INVALID_CURRENT_PIN: 'Current PIN is incorrect.',
       PIN_MISMATCH: 'New PIN and confirmation do not match.',
       SAME_PIN: 'New PIN must be different from your current PIN.',
+      RECEIPT_NOT_FOUND: 'Transaction receipt was not found.',
+      UNSUPPORTED_CURRENCY: 'Selected currency is not supported.',
       UNAUTHORIZED: 'Your session has ended. Please sign in again.',
       SESSION_EXPIRED: 'Your simulation session timed out. Please sign in again.',
+      NOT_FOUND: 'Requested terminal service was not found.',
       NETWORK_ERROR: 'Connection to the terminal server failed. Please check your connection and retry.',
       INTERNAL_ERROR: 'An unexpected simulator error occurred. Please try again.',
     } as Record<string, string>,
@@ -310,6 +317,8 @@ export const translations = {
     authenticating: 'جارٍ التحقق...',
     accountLockedBadge: 'البطاقة مقفلة',
     accountActiveBadge: 'نشطة',
+    accountSyncingBadge: 'جارٍ التحقق...',
+    accountOfflineBadge: 'غير متزامنة',
     checkingAccount: 'حساب جاري تجريبي',
     savingsAccount: 'حساب توفير تجريبي',
     attemptsRemaining: 'المحاولات المتبقية قبل القفل',
@@ -481,6 +490,8 @@ export const translations = {
 
     // Errors
     errors: {
+      INVALID_INPUT: 'يرجى التحقق من البيانات المدخلة والمحاولة مرة أخرى.',
+      ACCOUNT_NOT_FOUND: 'البطاقة التجريبية المحددة غير موجودة.',
       INVALID_PIN: 'الرقم السري غير صحيح. يرجى التحقق والمحاولة مرة أخرى.',
       ACCOUNT_LOCKED: 'تم قفل البطاقة التجريبية بعد ٣ محاولات خاطئة للرقم السري.',
       INVALID_PIN_FORMAT: 'يجب أن يتكون الرقم السري من ٤ أرقام بالضبط.',
@@ -491,8 +502,11 @@ export const translations = {
       INVALID_CURRENT_PIN: 'الرقم السري الحالي غير صحيح.',
       PIN_MISMATCH: 'الرقم السري الجديد وتأكيده غير متطابقين.',
       SAME_PIN: 'يجب أن يكون الرقم السري الجديد مختلفاً عن الرقم الحالي.',
+      RECEIPT_NOT_FOUND: 'لم يتم العثور على إيصال العملية المطلوب.',
+      UNSUPPORTED_CURRENCY: 'العملة المختارة غير مدعومة.',
       UNAUTHORIZED: 'انتهت جلسة المحاكاة. يرجى تسجيل الدخول مجدداً.',
       SESSION_EXPIRED: 'انتهت صلاحية جلسة المحاكاة. يرجى تسجيل الدخول مجدداً.',
+      NOT_FOUND: 'الخدمة المطلوبة غير متوفرة على الخادم.',
       NETWORK_ERROR: 'تعذر الاتصال بخادم المحاكاة. يرجى التحقق والمحاولة مرة أخرى.',
       INTERNAL_ERROR: 'حدث خطأ غير متوقع في نظام المحاكاة. يرجى المحاولة مرة أخرى.',
     } as Record<string, string>,

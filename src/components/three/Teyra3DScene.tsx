@@ -57,11 +57,16 @@ export default function Teyra3DScene({
   onContextLostFallback,
 }: Teyra3DSceneProps) {
   const [isSoftwareGl] = useState<boolean>(() => detectSoftwareWebGL());
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const contextLostHandlerRef = useRef<((e: Event) => void) | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReducedMotion(mq.matches);
     const onChange = () => setReducedMotion(mq.matches);
@@ -73,6 +78,8 @@ export default function Teyra3DScene({
     return () => {
       if (canvasElRef.current && contextLostHandlerRef.current) {
         canvasElRef.current.removeEventListener('webglcontextlost', contextLostHandlerRef.current);
+        contextLostHandlerRef.current = null;
+        canvasElRef.current = null;
       }
     };
   }, []);
@@ -96,6 +103,9 @@ export default function Teyra3DScene({
       }}
       onCreated={({ gl }) => {
         const canvas = gl.domElement;
+        if (canvasElRef.current && contextLostHandlerRef.current) {
+          canvasElRef.current.removeEventListener('webglcontextlost', contextLostHandlerRef.current);
+        }
         canvasElRef.current = canvas;
         const handleLost = (e: Event) => {
           e.preventDefault();

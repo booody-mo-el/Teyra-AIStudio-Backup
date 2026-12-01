@@ -13,7 +13,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatedPinPad } from '../components/login/AnimatedPinPad';
 import { BlurFade } from '../components/login/BlurFade';
 import { BorderBeam } from '../components/login/BorderBeam';
@@ -43,6 +43,31 @@ interface LoginPageProps {
   onAuthenticated: (session: AuthSessionResponse) => void;
 }
 
+const FALLBACK_DISPLAY_CARDS: PublicAccountCard[] = [
+  {
+    accountId: '1001',
+    maskedCard: '4532 •••• •••• 9904',
+    holderNameEn: 'Yassin El-Masry',
+    holderNameAr: 'ياسين المصري',
+    accountType: 'checking',
+    isLocked: false,
+    failedAttempts: 0,
+    maxAttempts: 3,
+  },
+  {
+    accountId: '1002',
+    maskedCard: '5412 •••• •••• 3188',
+    holderNameEn: 'Nadia Mansour',
+    holderNameAr: 'نادية منصور',
+    accountType: 'savings',
+    isLocked: false,
+    failedAttempts: 0,
+    maxAttempts: 3,
+  },
+];
+
+const PIN_REGEX = /^\d{4}$/;
+
 export function LoginPage({
   lang,
   theme,
@@ -55,83 +80,94 @@ export function LoginPage({
 }: LoginPageProps) {
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
-  // Static demo-card presentation keeps the selector visible even when the
-  // public accounts endpoint is unavailable. Authentication is STILL verified
-  // by the server in handleSubmit; these objects never grant access by themselves.
-  const demoAccounts: PublicAccountCard[] = [
-    {
-      accountId: '1001',
-      maskedCard: '4532 •••• •••• 9904',
-      holderNameEn: 'Yassin El-Masry',
-      holderNameAr: 'ياسين المصري',
-      accountType: 'checking',
-      isLocked: false,
-      failedAttempts: 0,
-      maxAttempts: 3,
-    },
-    {
-      accountId: '1002',
-      maskedCard: '5412 •••• •••• 3188',
-      holderNameEn: 'Nadia Mansour',
-      holderNameAr: 'نادية منصور',
-      accountType: 'savings',
-      isLocked: false,
-      failedAttempts: 0,
-      maxAttempts: 3,
-    },
-  ];
-  const [accounts, setAccounts] = useState<PublicAccountCard[]>(demoAccounts);
+  const [accounts, setAccounts] = useState<PublicAccountCard[]>(FALLBACK_DISPLAY_CARDS);
+  const [backendSynced, setBackendSynced] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string>('1001');
   const [pin, setPin] = useState<string>('');
-  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(false);
+  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(true);
   const [accountsError, setAccountsError] = useState<ApiErrorPayload | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [unlocking, setUnlocking] = useState<boolean>(false);
   const [errorPayload, setErrorPayload] = useState<ApiErrorPayload | null>(null);
   const [errorShakeKey, setErrorShakeKey] = useState<number>(0);
 
-  const loadAccounts = useCallback(async () => {
+  const loadSeqRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadAccounts = useCallback(async (silent = false) => {
+    const seq = ++loadSeqRef.current;
+    if (!silent) {
+      setLoadingAccounts(true);
+    }
     setAccountsError(null);
     try {
       const data = await atmApi.getPublicAccounts();
-      if (!Array.isArray(data?.accounts)) {
-        throw new Error('Invalid accounts response from the terminal.');
-      }
-      // Always keep the original two demo cards visible. Merge server-owned lock
-      // and attempt state when available, but never let a partial API response
-      // remove one of the selectable cards.
-      const availableAccounts = demoAccounts.map((demoAccount) => {
-        const serverAccount = data.accounts.find(
-          (account) => account?.accountId === demoAccount.accountId,
-        );
-        return serverAccount ? { ...demoAccount, ...serverAccount } : demoAccount;
-      });
-      setAccounts(availableAccounts);
-      setSelectedId((current) =>
-        availableAccounts.some((account) => account.accountId === current)
-          ? current
-          : availableAccounts[0]?.accountId ?? '1001',
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
+
+      const validAccounts = data.accounts.filter(
+        (acc) => acc && typeof acc.accountId === 'string' && acc.accountId.trim().length > 0,
       );
-    } catch {
-      // Keep the two visible demo cards as a presentation fallback.
-      // Do not fake authentication: the PIN is checked by atmApi.login below.
-      setAccounts(demoAccounts);
-      setAccountsError(null);
+      const twoCards = validAccounts.filter(
+        (acc) => acc.accountId === '1001' || acc.accountId === '1002',
+      );
+      const nextAccounts = twoCards.length === 2 ? twoCards : validAccounts;
+
+      if (nextAccounts.length > 0) {
+        setAccounts(nextAccounts);
+        setBackendSynced(true);
+        setSelectedId((prev) =>
+          nextAccounts.some((a) => a.accountId === prev) ? prev : nextAccounts[0].accountId,
+        );
+      } else {
+        setAccountsError({
+          errorCode: 'INTERNAL_ERROR',
+          message: 'No demo accounts returned by server.',
+        });
+      }
+    } catch (err) {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
+      if (err instanceof ApiClientError) {
+        setAccountsError(err.payload);
+      } else {
+        setAccountsError({
+          errorCode: 'NETWORK_ERROR',
+          message: 'Could not load demo accounts.',
+        });
+      }
     } finally {
-      setLoadingAccounts(false);
+      if (mountedRef.current && seq === loadSeqRef.current && !silent) {
+        setLoadingAccounts(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadAccounts();
+    void loadAccounts(false);
   }, [loadAccounts]);
 
-  const selectedAccount = accounts.find((a) => a.accountId === selectedId) ?? null;
+  const selectedAccount =
+    accounts.find((a) => a.accountId === selectedId) ?? accounts[0] ?? null;
   const isLocked = selectedAccount?.isLocked ?? false;
   const heroReady = !introActive;
 
+  const handleSelectAccount = (accountId: string) => {
+    if (submitting || unlocking) return;
+    setSelectedId(accountId);
+    setPin('');
+    setErrorPayload(null);
+    onClearSessionNotice?.();
+  };
+
   const handleDigit = (digit: string) => {
     if (isLocked || submitting || !selectedAccount) return;
+    if (!/^\d$/.test(digit)) return;
     setErrorPayload(null);
     onClearSessionNotice?.();
     setPin((prev) => (prev.length < 4 ? prev + digit : prev));
@@ -151,57 +187,96 @@ export function LoginPage({
 
   const handlePinChange = (nextPin: string) => {
     if (isLocked || submitting || !selectedAccount) return;
+    const sanitized = nextPin.replace(/\D/g, '').slice(0, 4);
     setErrorPayload(null);
     onClearSessionNotice?.();
-    setPin(nextPin);
+    setPin(sanitized);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedAccount || isLocked || submitting) return;
-    if (!/^\d{4}$/.test(pin)) {
+
+    if (!PIN_REGEX.test(pin)) {
       setErrorPayload({
         errorCode: 'INVALID_PIN_FORMAT',
-        message: 'PIN must be exactly 4 digits.',
+        message: 'PIN must be exactly 4 numeric digits.',
       });
+      setErrorShakeKey((k) => k + 1);
       return;
     }
+
+    const targetAccountId = selectedAccount.accountId;
     setSubmitting(true);
     setErrorPayload(null);
     onClearSessionNotice?.();
 
     try {
-      const session = await atmApi.login(selectedAccount.accountId, pin);
+      const session = await atmApi.login(targetAccountId, pin);
+      if (!mountedRef.current) return;
       setPin('');
       onAuthenticated(session);
     } catch (err) {
-      setPin('');
+      if (!mountedRef.current) return;
       setErrorShakeKey((k) => k + 1);
       if (err instanceof ApiClientError) {
+        if (err.payload.errorCode !== 'INVALID_PIN_FORMAT') {
+          setPin('');
+        }
         setErrorPayload(err.payload);
+
         if (err.status === 401 || err.status === 423) {
-          void loadAccounts();
+          setAccounts((prev) =>
+            prev.map((acc) => {
+              if (acc.accountId !== targetAccountId) return acc;
+              const lockedNow =
+                err.status === 423 || err.payload.isLocked === true;
+              const nextFailed =
+                typeof err.payload.attemptsRemaining === 'number'
+                  ? Math.max(0, acc.maxAttempts - err.payload.attemptsRemaining)
+                  : lockedNow
+                    ? acc.maxAttempts
+                    : acc.failedAttempts;
+              return {
+                ...acc,
+                isLocked: lockedNow,
+                failedAttempts: nextFailed,
+              };
+            }),
+          );
+          setBackendSynced(true);
+          void loadAccounts(true);
         }
       } else {
+        setPin('');
         setErrorPayload({
           errorCode: 'NETWORK_ERROR',
           message: 'Terminal connection error.',
         });
       }
     } finally {
-      setSubmitting(false);
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
   const handleUnlockDemo = async () => {
     if (!selectedAccount || unlocking) return;
+    const targetAccountId = selectedAccount.accountId;
     setUnlocking(true);
     setErrorPayload(null);
     try {
-      await atmApi.unlockDemoAccount(selectedAccount.accountId);
-      await loadAccounts();
+      const res = await atmApi.unlockDemoAccount(targetAccountId);
+      if (!mountedRef.current) return;
+      setAccounts((prev) =>
+        prev.map((acc) => (acc.accountId === targetAccountId ? res.account : acc)),
+      );
+      setBackendSynced(true);
       setPin('');
+      void loadAccounts(true);
     } catch (err) {
+      if (!mountedRef.current) return;
       if (err instanceof ApiClientError) {
         setErrorPayload(err.payload);
       } else {
@@ -211,7 +286,9 @@ export function LoginPage({
         });
       }
     } finally {
-      setUnlocking(false);
+      if (mountedRef.current) {
+        setUnlocking(false);
+      }
     }
   };
 
@@ -316,7 +393,11 @@ export function LoginPage({
             {/* Deliberately Sized, Non-Overlapping Glass ATM Card */}
             <BlurFade active={heroReady} delay={0.24} direction="up" offset={14}>
               <div className="pt-1">
-                <TeyraGlassCard lang={lang} account={selectedAccount} />
+                <TeyraGlassCard
+                  lang={lang}
+                  account={selectedAccount}
+                  statusUnverified={!backendSynced}
+                />
               </div>
             </BlurFade>
 
@@ -349,9 +430,9 @@ export function LoginPage({
                 <BorderBeam />
 
                 <form onSubmit={handleSubmit} className="relative z-10 space-y-5">
-                  {/* Account Selector */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                  {/* Account Selector — always displays both demo cards */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#142238] dark:text-[#F4F7FB]">
                         {t.selectAccount}
                       </span>
@@ -362,86 +443,83 @@ export function LoginPage({
                       )}
                     </div>
 
-                    {loadingAccounts ? (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="h-[74px] rounded-xl bg-[#EDF2F8] dark:bg-[#1A2B43]" />
-                        <div className="h-[74px] rounded-xl bg-[#EDF2F8] dark:bg-[#1A2B43]" />
-                      </div>
-                    ) : accountsError ? (
-                      <div className="p-3.5 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {accounts.map((acc) => {
+                        const active = acc.accountId === selectedAccount?.accountId;
+                        const statusLabel = acc.isLocked
+                          ? t.accountLockedBadge
+                          : !backendSynced
+                            ? loadingAccounts
+                              ? t.accountSyncingBadge
+                              : t.accountOfflineBadge
+                            : t.accountActiveBadge;
+
+                        const statusClass = acc.isLocked
+                          ? 'text-[#E45D65] font-semibold'
+                          : !backendSynced
+                            ? 'text-[#526078] dark:text-[#AAB7C9] font-medium'
+                            : 'text-[#16A879] dark:text-[#25D6A0] font-semibold';
+
+                        return (
+                          <motion.button
+                            key={acc.accountId}
+                            whileTap={reduced ? undefined : { scale: 0.985 }}
+                            transition={TEYRA_TACTILE_SPRING}
+                            type="button"
+                            disabled={submitting || unlocking}
+                            onClick={() => handleSelectAccount(acc.accountId)}
+                            className={`text-start p-3 rounded-xl border transition-colors ${
+                              active
+                                ? 'border-[#25D6A0] bg-[#25D6A0]/10 dark:bg-[#25D6A0]/12'
+                                : 'border-[#DCE4ED] dark:border-[#2A3A50] bg-[#F4F7FB]/60 dark:bg-[#0B1220]/45 hover:border-[#087E65]/45 dark:hover:border-[#62DCEB]/45'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142238] dark:text-[#F4F7FB] min-w-0">
+                                <CreditCard
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    active
+                                      ? 'text-[#087E65] dark:text-[#25D6A0]'
+                                      : 'text-[#526078] dark:text-[#AAB7C9]'
+                                  }`}
+                                />
+                                <span className="truncate">
+                                  {lang === 'ar' ? acc.holderNameAr : acc.holderNameEn}
+                                </span>
+                              </span>
+                              {active && (
+                                <Check className="w-3.5 h-3.5 text-[#087E65] dark:text-[#25D6A0] shrink-0" />
+                              )}
+                            </div>
+
+                            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                              <span
+                                className="font-mono text-[#526078] dark:text-[#AAB7C9] tabular-nums"
+                                dir="ltr"
+                              >
+                                #{acc.accountId}
+                              </span>
+                              <span className={statusClass}>{statusLabel}</span>
+                            </div>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+
+                    {accountsError && (
+                      <div className="p-3 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex items-start gap-2 text-xs text-[#E45D65]">
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>{t.accountsLoadError}</span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => void loadAccounts()}
+                          onClick={() => void loadAccounts(false)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1220] bg-[#25D6A0] rounded-lg hover:bg-[#1fc290] transition-colors shrink-0"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           <span>{t.retry}</span>
                         </button>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {accounts.map((acc) => {
-                          const active = acc.accountId === selectedId;
-                          return (
-                            <motion.button
-                              key={acc.accountId}
-                              whileTap={reduced ? undefined : { scale: 0.985 }}
-                              transition={TEYRA_TACTILE_SPRING}
-                              type="button"
-                              onClick={() => {
-                                setSelectedId(acc.accountId);
-                                setPin('');
-                                setErrorPayload(null);
-                                onClearSessionNotice?.();
-                              }}
-                              className={`text-start p-3 rounded-xl border transition-colors ${
-                                active
-                                  ? 'border-[#25D6A0] bg-[#25D6A0]/10 dark:bg-[#25D6A0]/12'
-                                  : 'border-[#DCE4ED] dark:border-[#2A3A50] bg-[#F4F7FB]/60 dark:bg-[#0B1220]/45 hover:border-[#087E65]/45 dark:hover:border-[#62DCEB]/45'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142238] dark:text-[#F4F7FB] min-w-0">
-                                  <CreditCard
-                                    className={`w-3.5 h-3.5 shrink-0 ${
-                                      active
-                                        ? 'text-[#087E65] dark:text-[#25D6A0]'
-                                        : 'text-[#526078] dark:text-[#AAB7C9]'
-                                    }`}
-                                  />
-                                  <span className="truncate">
-                                    {lang === 'ar' ? acc.holderNameAr : acc.holderNameEn}
-                                  </span>
-                                </span>
-                                {active && (
-                                  <Check className="w-3.5 h-3.5 text-[#087E65] dark:text-[#25D6A0] shrink-0" />
-                                )}
-                              </div>
-
-                              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                <span
-                                  className="font-mono text-[#526078] dark:text-[#AAB7C9] tabular-nums"
-                                  dir="ltr"
-                                >
-                                  #{acc.accountId}
-                                </span>
-                                <span
-                                  className={
-                                    acc.isLocked
-                                      ? 'text-[#E45D65] font-semibold'
-                                      : 'text-[#16A879] dark:text-[#25D6A0] font-semibold'
-                                  }
-                                >
-                                  {acc.isLocked ? t.accountLockedBadge : t.accountActiveBadge}
-                                </span>
-                              </div>
-                            </motion.button>
-                          );
-                        })}
                       </div>
                     )}
                   </div>
@@ -461,6 +539,13 @@ export function LoginPage({
                         </div>
                       </div>
 
+                      {activeBannerError && activeBannerError.errorCode !== 'ACCOUNT_LOCKED' && (
+                        <div className="flex items-start gap-2 p-3 rounded-xl bg-[#E45D65]/15 border border-[#E45D65]/30 text-[#E45D65] text-xs">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>{translateError(activeBannerError, lang)}</span>
+                        </div>
+                      )}
+
                       <ShimmerButton
                         type="button"
                         onClick={handleUnlockDemo}
@@ -476,7 +561,7 @@ export function LoginPage({
                       <AnimatedPinPad
                         lang={lang}
                         pin={pin}
-                        disabled={!selectedAccount || loadingAccounts || submitting}
+                        disabled={!selectedAccount || submitting}
                         hasError={Boolean(activeBannerError)}
                         errorKey={errorShakeKey}
                         onPinChange={handlePinChange}
@@ -502,7 +587,7 @@ export function LoginPage({
 
                       <ShimmerButton
                         type="submit"
-                        disabled={submitting || pin.length !== 4 || !selectedAccount}
+                        disabled={submitting || !PIN_REGEX.test(pin) || !selectedAccount}
                         className="w-full py-3 px-5 text-sm"
                       >
                         <span>{submitting ? t.authenticating : t.signInBtn}</span>

@@ -23,7 +23,7 @@ interface AnimatedPinPadProps {
  */
 export function AnimatedPinPad({
   lang,
-  pin = '',
+  pin,
   disabled = false,
   hasError = false,
   errorKey = 0,

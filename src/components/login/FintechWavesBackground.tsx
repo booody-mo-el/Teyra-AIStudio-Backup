@@ -132,26 +132,29 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
+function readPrefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /**
  * Full-screen WebGL Fintech Waves shader background inspired by 21st.dev @zelray/fintech-waves,
  * strictly adapted to Teyra's color system with software-GL pacing, visibility pause, and CSS fallback.
  */
 export function FintechWavesBackground({ theme, paused = false }: FintechWavesBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Keep the login transition GPU-safe: use the CSS fallback by default.
-  // The intro already uses GPU-accelerated motion; creating another WebGL context
-  // during the same transition can fail on browsers with limited/lost GPU contexts.
-  const [webglReady, setWebglReady] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [webglReady, setWebglReady] = useState(true);
   const [tabVisible, setTabVisible] = useState(
     typeof document !== 'undefined' ? document.visibilityState === 'visible' : true,
   );
 
   const themeTargetRef = useRef(theme === 'dark' ? 1 : 0);
   const themeCurrentRef = useRef(theme === 'dark' ? 1 : 0);
+  const reducedMotionRef = useRef(readPrefersReducedMotion());
   const pausedRef = useRef(paused || !tabVisible);
   const mouseTargetRef = useRef({ x: 0.5, y: 0.5 });
   const mouseCurrentRef = useRef({ x: 0.5, y: 0.5 });
+  const resumeLoopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     themeTargetRef.current = theme === 'dark' ? 1 : 0;
@@ -159,12 +162,21 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
 
   useEffect(() => {
     pausedRef.current = paused || !tabVisible;
+    if (!pausedRef.current && !reducedMotionRef.current) {
+      resumeLoopRef.current?.();
+    }
   }, [paused, tabVisible]);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(mq.matches);
-    const onChange = () => setReducedMotion(mq.matches);
+    reducedMotionRef.current = mq.matches;
+    const onChange = () => {
+      reducedMotionRef.current = mq.matches;
+      if (!mq.matches && !pausedRef.current) {
+        resumeLoopRef.current?.();
+      }
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -267,10 +279,11 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
     resize();
 
     const startTime = performance.now();
-    let elapsedAtPause = 0;
+    let elapsedAtPause = 1.4;
     let frameId = 0;
     let timeoutId = 0;
     let disposed = false;
+    let loopActive = false;
 
     const drawFrame = (timeSec: number) => {
       if (disposed) return;
@@ -288,7 +301,11 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
     };
 
     const scheduleNext = () => {
-      if (disposed || reducedMotion) return;
+      if (disposed || reducedMotionRef.current) {
+        loopActive = false;
+        return;
+      }
+      loopActive = true;
       if (isSoftwareGl) {
         timeoutId = window.setTimeout(tick, 90);
       } else {
@@ -298,28 +315,37 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
 
     const tick = () => {
       if (disposed) return;
-      if (!pausedRef.current) {
+      if (!pausedRef.current && !reducedMotionRef.current) {
         elapsedAtPause = (performance.now() - startTime) * 0.001;
         drawFrame(elapsedAtPause);
       }
       scheduleNext();
     };
 
+    resumeLoopRef.current = () => {
+      if (!disposed && !loopActive && !reducedMotionRef.current) {
+        scheduleNext();
+      }
+    };
+
     // Always draw crisp initial frame immediately
     drawFrame(1.4);
-    if (!reducedMotion) {
+    if (!reducedMotionRef.current) {
       scheduleNext();
     }
 
     const onResize = () => {
       resize();
-      if (reducedMotion || pausedRef.current) {
-        drawFrame(reducedMotion ? 1.4 : elapsedAtPause);
+      if (reducedMotionRef.current || pausedRef.current) {
+        drawFrame(reducedMotionRef.current ? 1.4 : elapsedAtPause);
       }
     };
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      disposed = true;
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(timeoutId);
       setWebglReady(false);
     };
 
@@ -328,6 +354,7 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
 
     return () => {
       disposed = true;
+      resumeLoopRef.current = null;
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(timeoutId);
       window.removeEventListener('resize', onResize);
@@ -336,9 +363,8 @@ export function FintechWavesBackground({ theme, paused = false }: FintechWavesBa
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [reducedMotion]);
+  }, []);
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">

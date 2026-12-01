@@ -16,13 +16,6 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 app.use(express.json({ limit: '64kb' }));
 
-// Authentication and account state must never be served from a browser/proxy cache.
-app.use('/api', (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.setHeader('Pragma', 'no-cache');
-  next();
-});
-
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
@@ -46,13 +39,11 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 }
 
 app.get('/api/health', (_req, res) => {
-  try {
-    const accounts = atmEngine.listPublicAccounts();
-    res.status(200).json({ status: 'ok', service: 'teyra-api', accountsReady: accounts.length === 2 });
-  } catch (err) {
-    console.error('Teyra health check failed:', err);
-    res.status(503).json({ status: 'error', service: 'teyra-api' });
+  if (!atmEngine.isReady()) {
+    res.status(503).json({ status: 'unavailable', ready: false });
+    return;
   }
+  res.json({ status: 'ok', ready: true });
 });
 
 // Public login endpoints (no PINs or balances returned)
@@ -176,6 +167,14 @@ app.post('/api/currency/convert', requireAuth, (req, res, next) => {
   }
 });
 
+// Return JSON 404 for unknown API routes so they never fall through to SPA HTML
+app.use('/api', (_req, res) => {
+  res.status(404).json({
+    errorCode: 'NOT_FOUND',
+    message: 'API endpoint not found.',
+  });
+});
+
 // Global JSON error handler for API routes
 app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AtmError) {
@@ -183,6 +182,17 @@ app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction
       errorCode: err.errorCode,
       message: err.message,
       ...(err.meta ?? {}),
+    });
+    return;
+  }
+  if (
+    err instanceof SyntaxError &&
+    'status' in err &&
+    (err as { status?: number; type?: string }).status === 400
+  ) {
+    res.status(400).json({
+      errorCode: 'INVALID_INPUT',
+      message: 'Malformed JSON request payload.',
     });
     return;
   }

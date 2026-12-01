@@ -9,7 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StaggerContainer,
   StaggerItem,
@@ -38,11 +38,29 @@ export function ReceiptsPage({ lang, initialSelectedId, onNavigate }: ReceiptsPa
   const reduced = Boolean(useReducedMotion());
   const [filter, setFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'quick_cash'>('all');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [transactions, setTransactions] = useState<TransactionReceipt[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
   const [loading, setLoading] = useState(true);
   const [errorPayload, setErrorPayload] = useState<ApiErrorPayload | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const pendingInitialIdRef = useRef<string | null>(initialSelectedId ?? null);
+
+  useEffect(() => {
+    pendingInitialIdRef.current = initialSelectedId ?? null;
+  }, [initialSelectedId]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const retryLoad = useCallback(() => {
     setReloadNonce((n) => n + 1);
@@ -54,16 +72,19 @@ export function ReceiptsPage({ lang, initialSelectedId, onNavigate }: ReceiptsPa
       setLoading(true);
       setErrorPayload(null);
       try {
-        const res = await atmApi.getTransactions(filter, query);
+        const res = await atmApi.getTransactions(filter, debouncedQuery);
         if (!active) return;
-        setTransactions(res.transactions);
-        if (initialSelectedId && res.transactions.some((tx) => tx.id === initialSelectedId)) {
-          setSelectedId(initialSelectedId);
+        const list = Array.isArray(res.transactions) ? res.transactions : [];
+        setTransactions(list);
+        const pendingInitial = pendingInitialIdRef.current;
+        if (pendingInitial && list.some((tx) => tx.id === pendingInitial)) {
+          pendingInitialIdRef.current = null;
+          setSelectedId(pendingInitial);
         } else {
           setSelectedId((prev) => {
-            if (res.transactions.length === 0) return null;
-            if (prev && res.transactions.some((tx) => tx.id === prev)) return prev;
-            return res.transactions[0].id;
+            if (list.length === 0) return null;
+            if (prev && list.some((tx) => tx.id === prev)) return prev;
+            return list[0].id;
           });
         }
       } catch (err) {
@@ -86,7 +107,7 @@ export function ReceiptsPage({ lang, initialSelectedId, onNavigate }: ReceiptsPa
     return () => {
       active = false;
     };
-  }, [filter, query, initialSelectedId, reloadNonce]);
+  }, [filter, debouncedQuery, reloadNonce]);
 
   const selectedReceipt = transactions.find((tx) => tx.id === selectedId) ?? null;
   const hasActiveFilter = filter !== 'all' || query.trim().length > 0;

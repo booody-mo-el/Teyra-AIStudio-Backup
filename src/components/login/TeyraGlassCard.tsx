@@ -9,6 +9,7 @@ import { TeyraLogo } from '../TeyraLogo';
 interface TeyraGlassCardProps {
   lang: Language;
   account: PublicAccountCard | null;
+  statusUnverified?: boolean;
 }
 
 /**
@@ -16,7 +17,11 @@ interface TeyraGlassCardProps {
  * Uses GPU-composited Motion 3D transforms and SVG/CSS reflections with zero extra WebGL contexts
  * and zero unprompted floating motion.
  */
-export function TeyraGlassCard({ lang, account }: TeyraGlassCardProps) {
+export function TeyraGlassCard({
+  lang,
+  account,
+  statusUnverified = false,
+}: TeyraGlassCardProps) {
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
   const [tilt, setTilt] = useState<{ rx: number; ry: number; sx: number; sy: number }>({
@@ -118,11 +123,21 @@ export function TeyraGlassCard({ lang, account }: TeyraGlassCardProps) {
 
         <span
           className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
-            isLocked ? 'text-[#F27A6E]' : 'text-[#25D6A0]'
+            isLocked
+              ? 'text-[#F27A6E]'
+              : statusUnverified
+                ? 'text-[#AAB7C9]'
+                : 'text-[#25D6A0]'
           }`}
         >
           {isLocked && <Lock className="w-3 h-3" />}
-          <span>{isLocked ? t.accountLockedBadge : t.accountActiveBadge}</span>
+          <span>
+            {isLocked
+              ? t.accountLockedBadge
+              : statusUnverified
+                ? t.accountOfflineBadge
+                : t.accountActiveBadge}
+          </span>
         </span>
       </div>
 

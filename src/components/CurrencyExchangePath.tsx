@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
+import { useId } from 'react';
 import type { CurrencyCode } from '../types/atm';
 import { TEYRA_EASE } from './motion/TeyraMotion';
 
@@ -16,6 +17,7 @@ export function CurrencyExchangePath({
   transitionKey,
 }: CurrencyExchangePathProps) {
   const reduced = useReducedMotion();
+  const gradId = useId();
 
   return (
     <div
@@ -35,7 +37,7 @@ export function CurrencyExchangePath({
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id="exchangePathGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="#25D6A0" stopOpacity="0.35" />
                 <stop offset="50%" stopColor="#62DCEB" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#8366F2" stopOpacity="0.45" />
@@ -46,13 +48,13 @@ export function CurrencyExchangePath({
             <path
               d="M 4 16 C 72 4, 188 28, 256 16"
               fill="none"
-              stroke="url(#exchangePathGrad)"
+              stroke={`url(#${gradId})`}
               strokeWidth="1.5"
             />
             <path
               d="M 4 16 C 72 28, 188 4, 256 16"
               fill="none"
-              stroke="url(#exchangePathGrad)"
+              stroke={`url(#${gradId})`}
               strokeWidth="1.2"
               opacity="0.45"
             />

@@ -41,11 +41,15 @@ export function WithdrawPage({
   const [modalError, setModalError] = useState<string | null>(null);
   const [completedReceipt, setCompletedReceipt] = useState<TransactionReceipt | null>(null);
 
+  const rawCustom = Number(amountInput);
+  const customNumeric =
+    amountInput.trim() !== '' && Number.isFinite(rawCustom)
+      ? Math.round(rawCustom * 100) / 100
+      : NaN;
   const activeAmount =
-    mode === 'quick_cash' ? (pendingQuickAmount ?? 0) : Number(amountInput);
+    mode === 'quick_cash' ? (pendingQuickAmount ?? 0) : customNumeric;
   const isValidAmount = Number.isFinite(activeAmount) && activeAmount > 0;
 
-  const customNumeric = Number(amountInput);
   const exceedsBalanceLive =
     mode === 'withdrawal' && Number.isFinite(customNumeric) && customNumeric > account.balance;
   const exceedsDailyLimitLive =
@@ -96,8 +100,7 @@ export function WithdrawPage({
     e.preventDefault();
     setFormError(null);
     setModalError(null);
-    const amount = Number(amountInput);
-    const err = validateWithdrawal(amount);
+    const err = validateWithdrawal(customNumeric);
     if (err) {
       setFormError(err);
       return;
@@ -199,6 +202,8 @@ export function WithdrawPage({
                     onClick={() => {
                       setMode('quick_cash');
                       setFormError(null);
+                      setModalError(null);
+                      setPendingQuickAmount(null);
                     }}
                     className={`relative px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       mode === 'quick_cash'
@@ -221,6 +226,8 @@ export function WithdrawPage({
                     onClick={() => {
                       setMode('withdrawal');
                       setFormError(null);
+                      setModalError(null);
+                      setPendingQuickAmount(null);
                     }}
                     className={`relative px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       mode === 'withdrawal'

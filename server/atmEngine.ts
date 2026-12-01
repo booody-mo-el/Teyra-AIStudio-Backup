@@ -94,6 +94,18 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function parseNumericAmount(rawAmount: unknown): number {
+  if (typeof rawAmount === 'number') {
+    return rawAmount;
+  }
+  if (typeof rawAmount === 'string') {
+    const trimmed = rawAmount.trim();
+    if (trimmed.length === 0) return Number.NaN;
+    return Number(trimmed);
+  }
+  return Number.NaN;
+}
+
 function toDayKey(isoDate: string): string {
   return isoDate.slice(0, 10);
 }
@@ -265,18 +277,32 @@ function createInitialState(): StoredState {
   };
 }
 
-class AtmEngine {
+export class AtmEngine {
   private state: StoredState;
   private sessions: Map<string, SessionRecord> = new Map();
+  private readonly storePath: string;
 
-  constructor() {
+  constructor(storePath?: string) {
+    this.storePath = storePath ?? (process.env.TEYRA_STORE_PATH || STORE_PATH);
     this.state = this.loadOrInitState();
+  }
+
+  isReady(): boolean {
+    return Array.isArray(this.state?.accounts) && this.state.accounts.length > 0;
+  }
+
+  private pruneExpiredSessions(now = Date.now()): void {
+    for (const [token, record] of this.sessions.entries()) {
+      if (now > record.expiresAt) {
+        this.sessions.delete(token);
+      }
+    }
   }
 
   private loadOrInitState(): StoredState {
     try {
-      if (fs.existsSync(STORE_PATH)) {
-        const raw = fs.readFileSync(STORE_PATH, 'utf-8');
+      if (fs.existsSync(this.storePath)) {
+        const raw = fs.readFileSync(this.storePath, 'utf-8');
         const parsed = JSON.parse(raw) as StoredState;
         if (Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
           return parsed;
@@ -291,10 +317,11 @@ class AtmEngine {
   }
 
   private persist(nextState: StoredState = this.state): void {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tempPath = `${STORE_PATH}.tmp`;
+    const dir = path.dirname(this.storePath);
+    fs.mkdirSync(dir, { recursive: true });
+    const tempPath = `${this.storePath}.tmp.${process.pid}`;
     fs.writeFileSync(tempPath, JSON.stringify(nextState, null, 2), 'utf-8');
-    fs.renameSync(tempPath, STORE_PATH);
+    fs.renameSync(tempPath, this.storePath);
   }
 
   private getAccountOrThrow(accountId: string): StoredAccount {
@@ -412,6 +439,7 @@ class AtmEngine {
 
     const token = crypto.randomBytes(32).toString('hex');
     const now = Date.now();
+    this.pruneExpiredSessions(now);
     this.sessions.set(token, {
       accountId: account.accountId,
       createdAt: now,
@@ -444,13 +472,23 @@ class AtmEngine {
   }
 
   verifySession(token: string): string {
+    const now = Date.now();
     const record = this.sessions.get(token);
     if (!record) {
       throw new AtmError(401, 'UNAUTHORIZED', 'Session expired or invalid.');
     }
-    if (Date.now() > record.expiresAt) {
+    if (now > record.expiresAt) {
       this.sessions.delete(token);
       throw new AtmError(401, 'SESSION_EXPIRED', 'Your ATM session has expired.');
+    }
+    const account = this.state.accounts.find((a) => a.accountId === record.accountId);
+    if (!account) {
+      this.sessions.delete(token);
+      throw new AtmError(401, 'UNAUTHORIZED', 'Session account no longer exists.');
+    }
+    if (account.isLocked) {
+      this.sessions.delete(token);
+      throw new AtmError(423, 'ACCOUNT_LOCKED', 'Account is locked.');
     }
     return record.accountId;
   }
@@ -468,7 +506,7 @@ class AtmEngine {
     accountId: string,
     rawAmount: unknown,
   ): { account: AccountOverview; receipt: TransactionReceipt } {
-    const amount = typeof rawAmount === 'number' ? rawAmount : Number(rawAmount);
+    const amount = parseNumericAmount(rawAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new AtmError(400, 'INVALID_AMOUNT', 'Deposit amount must be greater than zero.');
     }
@@ -523,7 +561,7 @@ class AtmEngine {
     rawAmount: unknown,
     isQuickCash: boolean = false,
   ): { account: AccountOverview; receipt: TransactionReceipt } {
-    const amount = typeof rawAmount === 'number' ? rawAmount : Number(rawAmount);
+    const amount = parseNumericAmount(rawAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new AtmError(400, 'INVALID_AMOUNT', 'Withdrawal amount must be greater than zero.');
     }
@@ -597,6 +635,10 @@ class AtmEngine {
     }
 
     const account = this.getAccountOrThrow(accountId);
+
+    if (!/^\d{4}$/.test(currentPin)) {
+      throw new AtmError(400, 'INVALID_PIN_FORMAT', 'Current PIN must be exactly 4 digits.');
+    }
 
     if (!verifyPinHash(currentPin, account.pinHash)) {
       throw new AtmError(401, 'INVALID_CURRENT_PIN', 'Current PIN is incorrect.');
@@ -731,7 +773,7 @@ class AtmEngine {
   }
 
   convertCurrency(rawAmount: unknown, from: CurrencyCode, to: CurrencyCode): ConversionResult {
-    const amount = typeof rawAmount === 'number' ? rawAmount : Number(rawAmount);
+    const amount = parseNumericAmount(rawAmount);
     if (!Number.isFinite(amount) || amount < 0) {
       throw new AtmError(400, 'INVALID_AMOUNT', 'Amount must be zero or a positive number.');
     }
