@@ -138,7 +138,10 @@ function detectSoftwareWebGL(): boolean {
  */
 export function FintechWavesBackground({ theme, paused = false }: FintechWavesBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [webglReady, setWebglReady] = useState(true);
+  // Keep the login transition GPU-safe: use the CSS fallback by default.
+  // The intro already uses GPU-accelerated motion; creating another WebGL context
+  // during the same transition can fail on browsers with limited/lost GPU contexts.
+  const [webglReady, setWebglReady] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [tabVisible, setTabVisible] = useState(
     typeof document !== 'undefined' ? document.visibilityState === 'visible' : true,
