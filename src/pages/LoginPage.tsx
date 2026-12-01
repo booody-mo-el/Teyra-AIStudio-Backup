@@ -97,7 +97,15 @@ export function LoginPage({
       if (!Array.isArray(data?.accounts)) {
         throw new Error('Invalid accounts response from the terminal.');
       }
-      const availableAccounts = data.accounts.length > 0 ? data.accounts : demoAccounts;
+      // Always keep the original two demo cards visible. Merge server-owned lock
+      // and attempt state when available, but never let a partial API response
+      // remove one of the selectable cards.
+      const availableAccounts = demoAccounts.map((demoAccount) => {
+        const serverAccount = data.accounts.find(
+          (account) => account?.accountId === demoAccount.accountId,
+        );
+        return serverAccount ? { ...demoAccount, ...serverAccount } : demoAccount;
+      });
       setAccounts(availableAccounts);
       setSelectedId((current) =>
         availableAccounts.some((account) => account.accountId === current)
@@ -151,6 +159,13 @@ export function LoginPage({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedAccount || isLocked || submitting) return;
+    if (!/^\\d{4}$/.test(pin)) {
+      setErrorPayload({
+        errorCode: 'INVALID_PIN_FORMAT',
+        message: 'PIN must be exactly 4 digits.',
+      });
+      return;
+    }
     setSubmitting(true);
     setErrorPayload(null);
     onClearSessionNotice?.();
