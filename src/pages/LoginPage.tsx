@@ -55,35 +55,10 @@ export function LoginPage({
 }: LoginPageProps) {
   const t = translations[lang];
   const reduced = Boolean(useReducedMotion());
-  // Keep the two original demo cards available immediately.
-  // The login screen must not depend on the public-accounts endpoint to render.
-  const demoAccounts: PublicAccountCard[] = [
-    {
-      accountId: '1001',
-      maskedCard: '**** **** **** 1001',
-      holderNameEn: 'Demo User',
-      holderNameAr: 'مستخدم تجريبي',
-      accountType: 'checking',
-      isLocked: false,
-      failedAttempts: 0,
-      maxAttempts: 3,
-    },
-    {
-      accountId: '1002',
-      maskedCard: '**** **** **** 1002',
-      holderNameEn: 'Demo User',
-      holderNameAr: 'مستخدم تجريبي',
-      accountType: 'savings',
-      isLocked: false,
-      failedAttempts: 0,
-      maxAttempts: 3,
-    },
-  ];
-
-  const [accounts, setAccounts] = useState<PublicAccountCard[]>(demoAccounts);
+  const [accounts, setAccounts] = useState<PublicAccountCard[]>([]);
   const [selectedId, setSelectedId] = useState<string>('1001');
   const [pin, setPin] = useState<string>('');
-  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(false);
+  const [loadingAccounts, setLoadingAccounts] = useState<boolean>(true);
   const [accountsError, setAccountsError] = useState<ApiErrorPayload | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [unlocking, setUnlocking] = useState<boolean>(false);
@@ -91,12 +66,36 @@ export function LoginPage({
   const [errorShakeKey, setErrorShakeKey] = useState<number>(0);
 
   const loadAccounts = useCallback(async () => {
-    // Restore the original local demo-card selector (1001 / 1002).
-    // Account selection remains available even if the accounts-list API is unavailable.
-    setAccounts(demoAccounts);
+    setLoadingAccounts(true);
     setAccountsError(null);
-    setLoadingAccounts(false);
+    try {
+      const data = await atmApi.getPublicAccounts();
+      if (!Array.isArray(data?.accounts)) {
+        throw new Error('Invalid accounts response from the terminal.');
+      }
+      setAccounts(data.accounts);
+      setSelectedId((current) =>
+        data.accounts.some((account) => account.accountId === current)
+          ? current
+          : data.accounts[0]?.accountId ?? '1001',
+      );
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setAccountsError(err.payload);
+      } else {
+        setAccountsError({
+          errorCode: 'NETWORK_ERROR',
+          message: 'Could not load demo accounts.',
+        });
+      }
+    } finally {
+      setLoadingAccounts(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadAccounts();
+  }, [loadAccounts]);
 
   const selectedAccount = accounts.find((a) => a.accountId === selectedId) ?? null;
   const isLocked = selectedAccount?.isLocked ?? false;
