@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowDownToLine,
   ArrowUpRight,
   CheckCircle2,
   Download,
