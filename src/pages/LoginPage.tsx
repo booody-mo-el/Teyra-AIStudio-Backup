@@ -159,7 +159,7 @@ export function LoginPage({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedAccount || isLocked || submitting) return;
-    if (!/^\\d{4}$/.test(pin)) {
+    if (!/^\d{4}$/.test(pin)) {
       setErrorPayload({
         errorCode: 'INVALID_PIN_FORMAT',
         message: 'PIN must be exactly 4 digits.',
