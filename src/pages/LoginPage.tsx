@@ -91,7 +91,6 @@ export function LoginPage({
   const [errorShakeKey, setErrorShakeKey] = useState<number>(0);
 
   const loadAccounts = useCallback(async () => {
-    setLoadingAccounts(true);
     setAccountsError(null);
     try {
       const data = await atmApi.getPublicAccounts();
