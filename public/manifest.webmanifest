@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Teyra — Move money. Move forward.",
+  "short_name": "Teyra",
+  "description": "A bilingual Arabic and English ATM banking simulation.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/teyra-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
