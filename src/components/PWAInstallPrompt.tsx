@@ -1,7 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Download, Plus, Smartphone, Sparkles, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  Plus,
+  Smartphone,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Language, ThemeMode } from '../types/atm';
+import { TeyraLogo } from './TeyraLogo';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms?: string[];
@@ -12,9 +22,12 @@ interface BeforeInstallPromptEvent extends Event {
 interface PWAInstallPromptProps {
   lang: Language;
   theme: ThemeMode;
+  introComplete: boolean;
 }
 
-const DISMISSED_KEY = 'teyra_pwa_prompt_dismissed_at';
+// Versioned key: users who dismissed the earlier, non-working prompt should still
+// receive this corrected installation invitation.
+const DISMISSED_KEY = 'teyra_pwa_install_dismissed_v2';
 const DISMISS_FOR = 7 * 24 * 60 * 60 * 1000;
 
 function isInstalled(): boolean {
@@ -31,7 +44,7 @@ function wasRecentlyDismissed(): boolean {
   }
 }
 
-export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
+export function PWAInstallPrompt({ lang, theme, introComplete }: PWAInstallPromptProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const [visible, setVisible] = useState(false);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
@@ -47,38 +60,50 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
       return;
     }
 
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    setIsIOS(ios);
-
-    if (wasRecentlyDismissed()) return;
+    setIsIOS(
+      /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    );
 
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
-      setVisible(true);
     };
+
     const onInstalled = () => {
       setInstalled(true);
       setVisible(false);
       setInstructionsOpen(false);
+      setDeferredPrompt(null);
     };
 
+    // Register immediately, including while the cinematic intro is playing, so
+    // browsers cannot dispatch beforeinstallprompt before we start listening.
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
-    // Show the branded in-app invitation on every platform. Browsers that expose
-    // beforeinstallprompt use the native install sheet; others get platform steps.
-    const fallbackTimer = window.setTimeout(() => {
-      if (!isInstalled()) setVisible(true);
-    }, 4200);
-
     return () => {
-      window.clearTimeout(fallbackTimer);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    if (!introComplete || installed || wasRecentlyDismissed()) return;
+
+    // Wait until the intro has fully left the screen, then reveal the invitation.
+    const timer = window.setTimeout(() => {
+      if (!isInstalled()) setVisible(true);
+    }, 1100);
+
+    return () => window.clearTimeout(timer);
+  }, [introComplete, installed]);
+
+  useEffect(() => {
+    if (introComplete && deferredPrompt && !installed && !wasRecentlyDismissed()) {
+      setVisible(true);
+    }
+  }, [introComplete, deferredPrompt, installed]);
 
   const dismiss = () => {
     setVisible(false);
@@ -86,12 +111,14 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
     try {
       localStorage.setItem(DISMISSED_KEY, String(Date.now()));
     } catch {
-      // The install prompt remains usable when storage is unavailable.
+      // Keep the prompt functional when browser storage is unavailable.
     }
   };
 
   const install = async () => {
     if (!deferredPrompt) {
+      // iOS Safari and browsers that do not expose beforeinstallprompt use
+      // the browser's native Add to Home Screen menu instead.
       setInstructionsOpen(true);
       return;
     }
@@ -124,25 +151,21 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
           role="dialog"
           aria-modal="false"
           aria-labelledby="teyra-install-title"
-          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 28, rotateX: 12, scale: 0.94 }}
-          animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.96 }}
-          transition={reducedMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 220, damping: 22, mass: 0.9 }}
-          style={{ transformPerspective: 900 }}
-          className={`fixed bottom-4 inset-x-4 sm:inset-x-auto sm:end-6 sm:bottom-6 z-[100] w-auto sm:w-[390px] overflow-hidden rounded-[26px] border backdrop-blur-2xl ${surface}`}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -26, y: -12, rotateX: 10, scale: 0.94 }}
+          animate={{ opacity: 1, x: 0, y: 0, rotateX: 0, scale: 1 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -16, y: -8, scale: 0.97 }}
+          transition={reducedMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 210, damping: 23, mass: 0.9 }}
+          style={{ transformPerspective: 1000, transformOrigin: 'top left' }}
+          className={`fixed left-4 top-4 sm:left-6 sm:top-6 z-[100] w-[calc(100vw-2rem)] sm:w-[370px] overflow-hidden rounded-[25px] border backdrop-blur-2xl ${surface}`}
         >
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#25D6A0] to-transparent" />
-          <div className="p-5 sm:p-6">
-            <div className="flex items-start gap-3.5">
-              <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#25D6A0]/30 bg-gradient-to-br from-[#0B1220] via-[#142238] to-[#087E65] shadow-[0_10px_30px_-12px_rgba(37,214,160,0.65)]">
-                <svg viewBox="0 0 32 32" className="h-9 w-9" fill="none" aria-hidden="true">
-                  <path d="M25.5 11.2A11 11 0 1 0 26.8 18" stroke="#25D6A0" strokeWidth="2.75" strokeLinecap="round" />
-                  <path d="M11 16H21.5M21.5 16L18 12.5M21.5 16L18 19.5" stroke="#62DCEB" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-[#25D6A0]/30 blur-sm" />
+          <div className="p-5 sm:p-5">
+            <div className="flex items-start gap-3">
+              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-[#25D6A0]/25 bg-gradient-to-br from-[#0B1220] via-[#142238] to-[#087E65] shadow-[0_10px_30px_-12px_rgba(37,214,160,0.65)]">
+                <TeyraLogo size="md" showWordmark={false} onDark />
               </div>
               <div className="min-w-0 flex-1 pt-0.5">
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#087E65] dark:text-[#62DCEB]">
+                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#25D6A0]">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>TEYRA · APP</span>
                 </div>
@@ -150,20 +173,31 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
                   {isArabic ? 'ثبّت تطبيق Teyra' : 'Install Teyra App'}
                 </h2>
                 <p className={`mt-1 text-xs leading-relaxed sm:text-[13px] ${muted}`}>
-                  {isArabic ? 'وصول أسرع، وتجربة مستقلة مباشرة من جهازك.' : 'A faster, app-like experience right from your device.'}
+                  {isArabic
+                    ? 'تجربة أسرع وأسهل، وتطبيق Teyra مباشرة على جهازك.'
+                    : 'A faster, seamless experience with Teyra on your device.'}
                 </p>
               </div>
-              <button type="button" onClick={dismiss} aria-label={isArabic ? 'إغلاق' : 'Dismiss'} className={`-me-1 -mt-1 rounded-full p-2 transition-colors ${isDark ? 'text-[#AAB7C9] hover:bg-white/10' : 'text-[#526078] hover:bg-[#F4F7FB]'}`}>
+              <button
+                type="button"
+                onClick={dismiss}
+                aria-label={isArabic ? 'إغلاق' : 'Dismiss'}
+                className={`-me-1 -mt-1 rounded-full p-2 transition-colors ${isDark ? 'text-[#AAB7C9] hover:bg-white/10' : 'text-[#526078] hover:bg-[#F4F7FB]'}`}
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className={`mt-4 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] ${isDark ? 'border-white/10 bg-white/[0.035] text-[#AAB7C9]' : 'border-[#DCE4ED] bg-[#F4F7FB]/80 text-[#526078]'}`}>
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#25B889]" />
-              <span>{isArabic ? 'بنفس شعار Teyra وألوانها، مع دعم الوضع المستقل.' : 'Your Teyra branding, colors, and standalone app experience.'}</span>
+              <span>{isArabic ? 'تثبيت آمن بأيقونة Teyra الرسمية.' : 'Install securely with the official Teyra app icon.'}</span>
             </div>
 
-            <button type="button" onClick={install} className="group mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087E65] via-[#18B98B] to-[#62DCEB] px-4 py-3 text-sm font-bold text-[#071522] shadow-[0_10px_26px_-12px_rgba(37,214,160,0.75)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_rgba(37,214,160,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D6A0] focus-visible:ring-offset-2">
+            <button
+              type="button"
+              onClick={install}
+              className="group mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087E65] via-[#18B98B] to-[#62DCEB] px-4 py-3 text-sm font-bold text-[#071522] shadow-[0_10px_26px_-12px_rgba(37,214,160,0.75)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_rgba(37,214,160,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D6A0] focus-visible:ring-offset-2"
+            >
               <Download className="h-4 w-4 transition-transform group-hover:translate-y-0.5" />
               <span>{isArabic ? 'Install — تثبيت التطبيق' : 'Install app'}</span>
               <ArrowUpRight className="h-4 w-4" />
@@ -182,19 +216,27 @@ export function PWAInstallPrompt({ lang, theme }: PWAInstallPromptProps) {
                     <span>{isArabic ? 'إضافة Teyra إلى الشاشة الرئيسية' : 'Add Teyra to your Home Screen'}</span>
                   </div>
                   {isIOS ? (
-                    <p className={muted}>{isArabic ? 'في Safari: اضغط زر المشاركة، ثم اختر «إضافة إلى الشاشة الرئيسية»، وبعدها اضغط «إضافة».' : 'In Safari, tap Share, choose “Add to Home Screen”, then tap “Add”.'}</p>
+                    <p className={muted}>
+                      {isArabic
+                        ? 'في Safari: اضغط زر المشاركة، ثم اختر «إضافة إلى الشاشة الرئيسية»، وبعدها اضغط «إضافة».'
+                        : 'In Safari, tap Share, choose “Add to Home Screen”, then tap “Add”.'}
+                    </p>
                   ) : (
-                    <p className={muted}>{isArabic ? 'افتح قائمة المتصفح (⋮)، ثم اختر Install app أو Add to Home screen إذا كان متاحًا.' : 'Open your browser menu (⋮), then choose “Install app” or “Add to Home screen” if available.'}</p>
+                    <p className={muted}>
+                      {isArabic
+                        ? 'افتح قائمة المتصفح (⋮)، ثم اختر Install app أو Add to Home screen.'
+                        : 'Open your browser menu (⋮), then choose “Install app” or “Add to Home screen”.'}
+                    </p>
                   )}
                   <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#087E65] dark:text-[#62DCEB]">
                     <Plus className="h-3.5 w-3.5" />
-                    <span>{isArabic ? 'يظهر التطبيق بأيقونة Teyra الخاصة.' : 'The installed shortcut uses the Teyra app icon.'}</span>
+                    <span>{isArabic ? 'ستظهر أيقونة Teyra على جهازك.' : 'The Teyra icon will appear on your device.'}</span>
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
             <p className={`mt-3 text-center text-[10px] ${muted}`}>
-              {isArabic ? 'يمكنك إغلاق هذه الرسالة والعودة إليها عند زيارة لاحقة.' : 'You can dismiss this and install later.'}
+              {isArabic ? 'يمكنك تثبيت التطبيق الآن أو لاحقًا.' : 'Install now or whenever you are ready.'}
             </p>
           </div>
           <div className="h-1 w-full bg-gradient-to-r from-[#087E65] via-[#25D6A0] to-[#32B5FF]" />
