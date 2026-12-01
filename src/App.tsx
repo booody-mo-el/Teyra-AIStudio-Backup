@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppShell } from './components/AppShell';
+import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import type { BarDigitsPhase } from './components/intro/BarBuiltDigits';
 import {
   IntroDevDiagnostic,
@@ -407,6 +408,7 @@ export default function App() {
       )}
 
       {import.meta.env.DEV && <IntroDevDiagnostic diagnostic={diagnostic} />}
+      <PWAInstallPrompt lang={lang} enabled={!isIntroPlaying} />
     </MotionConfig>
   );
 }
