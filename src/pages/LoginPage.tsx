@@ -219,7 +219,12 @@ export function LoginPage({
       if (!mountedRef.current) return;
       setErrorShakeKey((k) => k + 1);
       if (err instanceof ApiClientError) {
-        if (err.payload.errorCode !== 'INVALID_PIN_FORMAT') {
+        const keepPinCodes = new Set([
+          'INVALID_PIN_FORMAT',
+          'BACKEND_UNAVAILABLE',
+          'NETWORK_ERROR',
+        ]);
+        if (!keepPinCodes.has(err.payload.errorCode)) {
           setPin('');
         }
         setErrorPayload(err.payload);
@@ -247,7 +252,6 @@ export function LoginPage({
           void loadAccounts(true);
         }
       } else {
-        setPin('');
         setErrorPayload({
           errorCode: 'NETWORK_ERROR',
           message: 'Terminal connection error.',

@@ -13,7 +13,7 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "ALLOWED_ORIGINS": "https://404.teyra.workers.dev"
+    "ALLOWED_ORIGINS": "https://404.teyra.workers.dev,https://ais-dev-pbv44l7lrvefoa6rkcd44b-530001304568.europe-west2.run.app,https://ais-pre-pbv44l7lrvefoa6rkcd44b-530001304568.europe-west2.run.app"
   },
   "d1_databases": [
     {

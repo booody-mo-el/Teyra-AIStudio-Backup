@@ -264,6 +264,9 @@ export default {
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       return handleApiRequest(request, env, url);
     }
+    if (!env.ASSETS) {
+      return new Response('Static assets binding (ASSETS) is not configured.', { status: 404 });
+    }
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
