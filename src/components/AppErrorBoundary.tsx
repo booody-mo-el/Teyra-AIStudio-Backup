@@ -6,10 +6,11 @@ interface Props {
 
 interface State {
   error: Error | null;
+  componentStack: string;
 }
 
 export class AppErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, componentStack: '' };
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
@@ -17,6 +18,7 @@ export class AppErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[Teyra] Application crashed:', error, info.componentStack);
+    this.setState({ componentStack: info.componentStack ?? '' });
   }
 
   private handleRetry = () => {
@@ -75,6 +77,12 @@ export class AppErrorBoundary extends Component<Props, State> {
           >
             {this.state.error.message || 'Unknown application error'}
           </pre>
+          <details style={{ marginTop: '14px', color: '#AAB7C9', fontSize: '11px' }}>
+            <summary style={{ cursor: 'pointer' }}>Technical component trace</summary>
+            <pre style={{ marginTop: '8px', maxHeight: '180px', overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+              {this.state.componentStack || 'No React component trace was provided.'}
+            </pre>
+          </details>
           <button
             type="button"
             onClick={this.handleRetry}
