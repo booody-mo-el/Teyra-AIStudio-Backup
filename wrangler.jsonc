@@ -19,8 +19,7 @@
     {
       "binding": "DB",
       "database_name": "teyra-atm-db",
-      // Replace with your provisioned D1 database_id from `npx wrangler d1 create teyra-atm-db`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "45a472ac-a0c5-4984-a8d5-8316ce6caab2",
       "migrations_dir": "migrations"
     }
   ]
