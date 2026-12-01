@@ -427,7 +427,7 @@ export default function App() {
         </AppErrorBoundary>
       )}
 
-      <PWAInstallPrompt lang={lang} theme={theme} />
+      <PWAInstallPrompt lang={lang} theme={theme} introComplete={!isIntroPlaying} />
       {import.meta.env.DEV && <IntroDevDiagnostic diagnostic={diagnostic} />}
     </MotionConfig>
   );
