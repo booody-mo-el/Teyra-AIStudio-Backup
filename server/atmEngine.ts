@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   AccountOverview,
@@ -69,8 +70,14 @@ const CURRENCY_RATES: CurrencyRate[] = [
   { code: 'KWD', nameEn: 'Kuwaiti Dinar', nameAr: 'الدينار الكويتي', symbol: 'KWD', rateToEgp: 161.2 },
 ];
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const STORE_PATH = path.join(DATA_DIR, 'atm-store.json');
+const MODULE_DIR = import.meta.dirname ?? process.cwd();
+const CWD_STORE_PATH = path.join(path.resolve(process.cwd(), 'data'), 'atm-store.json');
+const MODULE_STORE_PATH = path.join(path.resolve(MODULE_DIR, '..', 'data'), 'atm-store.json');
+const STORE_PATH = fs.existsSync(CWD_STORE_PATH)
+  ? CWD_STORE_PATH
+  : fs.existsSync(MODULE_STORE_PATH)
+    ? MODULE_STORE_PATH
+    : CWD_STORE_PATH;
 const SESSION_TTL_MS = 1000 * 60 * 60 * 4;
 
 function hashPin(pin: string): string {
@@ -280,7 +287,7 @@ function createInitialState(): StoredState {
 export class AtmEngine {
   private state: StoredState;
   private sessions: Map<string, SessionRecord> = new Map();
-  private readonly storePath: string;
+  private storePath: string;
 
   constructor(storePath?: string) {
     this.storePath = storePath ?? (process.env.TEYRA_STORE_PATH || STORE_PATH);
@@ -317,11 +324,30 @@ export class AtmEngine {
   }
 
   private persist(nextState: StoredState = this.state): void {
-    const dir = path.dirname(this.storePath);
-    fs.mkdirSync(dir, { recursive: true });
-    const tempPath = `${this.storePath}.tmp.${process.pid}`;
-    fs.writeFileSync(tempPath, JSON.stringify(nextState, null, 2), 'utf-8');
-    fs.renameSync(tempPath, this.storePath);
+    const payload = JSON.stringify(nextState, null, 2);
+    try {
+      const dir = path.dirname(this.storePath);
+      fs.mkdirSync(dir, { recursive: true });
+      const tempPath = `${this.storePath}.tmp.${process.pid}`;
+      fs.writeFileSync(tempPath, payload, 'utf-8');
+      fs.renameSync(tempPath, this.storePath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+        const fallbackPath = path.join(os.tmpdir(), 'teyra-atm-store.json');
+        if (this.storePath !== fallbackPath) {
+          console.warn(
+            `[teyra] Store path "${this.storePath}" is not writable (${code}); falling back to "${fallbackPath}".`,
+          );
+          this.storePath = fallbackPath;
+          const tempPath = `${fallbackPath}.tmp.${process.pid}`;
+          fs.writeFileSync(tempPath, payload, 'utf-8');
+          fs.renameSync(tempPath, fallbackPath);
+          return;
+        }
+      }
+      throw err;
+    }
   }
 
   private getAccountOrThrow(accountId: string): StoredAccount {

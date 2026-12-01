@@ -10,11 +10,32 @@ interface AuthenticatedRequest extends Request {
   sessionToken?: string;
 }
 
+function resolvePort(): number {
+  const envPort = Number(process.env.PORT);
+  if (Number.isInteger(envPort) && envPort > 0) return envPort;
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const cliPort = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isInteger(cliPort) && cliPort > 0) return cliPort;
+  }
+  return 3000;
+}
+
+const appDir = path.resolve(import.meta.dirname ?? process.cwd());
+const distDir = path.resolve(appDir, 'dist');
+const hasBuiltDist = fs.existsSync(path.join(distDir, 'index.html'));
+const hasDevCliFlag = process.argv.includes('--port') || process.argv.includes('--host');
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+const PORT = resolvePort();
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.NODE_ENV !== 'development' && !hasDevCliFlag && hasBuiltDist);
 
 app.use(express.json({ limit: '64kb' }));
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  next();
+});
 
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
@@ -212,7 +233,6 @@ async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');

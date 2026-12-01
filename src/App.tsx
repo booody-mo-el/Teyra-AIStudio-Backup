@@ -1,5 +1,6 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import type { BarDigitsPhase } from './components/intro/BarBuiltDigits';
 import {
@@ -54,54 +55,6 @@ class IntroErrorBoundary extends Component<
   }
 }
 
-class AppErrorBoundary extends Component<
-  { children: ReactNode; lang: Language; onResetSession: () => void },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    console.error('Teyra UI error boundary caught:', error);
-  }
-
-  private handleRecover = () => {
-    this.setState({ hasError: false });
-    this.props.onResetSession();
-  };
-
-  render() {
-    if (!this.state.hasError) return this.props.children;
-    const isAr = this.props.lang === 'ar';
-    return (
-      <div
-        dir={isAr ? 'rtl' : 'ltr'}
-        className="min-h-screen bg-[#F4F7FB] dark:bg-[#0B1220] text-[#142238] dark:text-[#F4F7FB] flex items-center justify-center p-6"
-      >
-        <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#142238] border border-[#DCE4ED] dark:border-[#2A3A50] p-7 text-center space-y-4 shadow-xl">
-          <h1 className="text-lg font-bold">
-            {isAr ? 'حدث خطأ غير متوقع في واجهة تييرا' : 'Unexpected Teyra Terminal Error'}
-          </h1>
-          <p className="text-xs text-[#526078] dark:text-[#AAB7C9] leading-relaxed">
-            {isAr
-              ? 'تم حفظ حالة المحاكاة بأمان. يمكنك إعادة ضبط الجلسة والمتابعة فوراً.'
-              : 'Your simulation state is safe. Reset the terminal session to return to the login screen.'}
-          </p>
-          <button
-            type="button"
-            onClick={this.handleRecover}
-            className="px-5 py-2.5 text-xs font-bold text-[#0B1220] bg-[#25D6A0] rounded-xl hover:bg-[#1fc290] transition-colors"
-          >
-            {isAr ? 'العودة إلى شاشة الدخول' : 'Return to Login'}
-          </button>
-        </div>
-      </div>
-    );
-  }
-}
 
 function readStoredLanguage(): Language {
   try {

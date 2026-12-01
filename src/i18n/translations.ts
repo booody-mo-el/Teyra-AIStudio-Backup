@@ -254,6 +254,8 @@ export const translations = {
       UNAUTHORIZED: 'Your session has ended. Please sign in again.',
       SESSION_EXPIRED: 'Your simulation session timed out. Please sign in again.',
       NOT_FOUND: 'Requested terminal service was not found.',
+      BACKEND_UNAVAILABLE:
+        'Banking terminal backend is unreachable. Ensure the Node/Express server is running and serving /api routes.',
       NETWORK_ERROR: 'Connection to the terminal server failed. Please check your connection and retry.',
       INTERNAL_ERROR: 'An unexpected simulator error occurred. Please try again.',
     } as Record<string, string>,
@@ -507,6 +509,8 @@ export const translations = {
       UNAUTHORIZED: 'انتهت جلسة المحاكاة. يرجى تسجيل الدخول مجدداً.',
       SESSION_EXPIRED: 'انتهت صلاحية جلسة المحاكاة. يرجى تسجيل الدخول مجدداً.',
       NOT_FOUND: 'الخدمة المطلوبة غير متوفرة على الخادم.',
+      BACKEND_UNAVAILABLE:
+        'خادم الصراف الآلي غير متصل حالياً. تأكد من تشغيل خادم Node/Express وتوجيه مسارات /api.',
       NETWORK_ERROR: 'تعذر الاتصال بخادم المحاكاة. يرجى التحقق والمحاولة مرة أخرى.',
       INTERNAL_ERROR: 'حدث خطأ غير متوقع في نظام المحاكاة. يرجى المحاولة مرة أخرى.',
     } as Record<string, string>,

@@ -54,12 +54,52 @@ function assertPayload<T>(
   return data;
 }
 
+function normalizeApiBase(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return trimmed.replace(/\/api$/i, '');
+}
+
+const API_BASE_URL = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
+
+export function getApiBaseUrl(): string {
+  return API_BASE_URL;
+}
+
+function buildApiUrl(endpoint: string): string {
+  const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedEndpoint}` : normalizedEndpoint;
+}
+
+function isSameOriginUrl(targetUrl: string): boolean {
+  if (typeof window === 'undefined') return !API_BASE_URL;
+  try {
+    return new URL(targetUrl, window.location.origin).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function logDevApiDiagnostic(
+  method: string,
+  endpoint: string,
+  status: number,
+  contentType: string,
+  errorCode: string,
+): void {
+  if (!import.meta.env.DEV) return;
+  console.warn('[teyra-api]', { method, endpoint, status, contentType, errorCode });
+}
+
 async function request<T>(
   url: string,
   options: RequestInit = {},
   isProtected = true,
 ): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+  const targetUrl = buildApiUrl(url);
   const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
@@ -69,16 +109,22 @@ async function request<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(targetUrl, {
       ...options,
+      method,
       headers,
+      credentials: isSameOriginUrl(targetUrl) ? 'same-origin' : 'omit',
     });
   } catch {
+    logDevApiDiagnostic(method, url, 0, 'network-failure', 'NETWORK_ERROR');
     throw new ApiClientError(0, {
       errorCode: 'NETWORK_ERROR',
       message: 'Unable to reach the Teyra terminal server.',
     });
   }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJsonContentType = /application\/json|\+json/i.test(contentType);
 
   let data: unknown = null;
   let parseFailed = false;
@@ -89,16 +135,38 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    const payload: ApiErrorPayload =
-      !parseFailed && isObjectRecord(data) && typeof data.errorCode === 'string'
-        ? (data as unknown as ApiErrorPayload)
-        : {
-            errorCode: response.status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR',
-            message:
-              !parseFailed && isObjectRecord(data) && typeof data.message === 'string'
-                ? data.message
-                : 'Unexpected response from banking server.',
-          };
+    const hasStructuredServerError =
+      !parseFailed && isObjectRecord(data) && typeof data.errorCode === 'string';
+
+    let fallbackCode = 'INTERNAL_ERROR';
+    let fallbackMessage = 'Unexpected response from banking server.';
+
+    if (
+      parseFailed ||
+      !isJsonContentType ||
+      response.status === 502 ||
+      response.status === 503 ||
+      response.status === 504 ||
+      response.status === 405
+    ) {
+      fallbackCode = 'BACKEND_UNAVAILABLE';
+      fallbackMessage = `Banking API unavailable (HTTP ${response.status}).`;
+    } else if (response.status === 404) {
+      fallbackCode = 'NOT_FOUND';
+      fallbackMessage = 'Requested terminal service was not found.';
+    }
+
+    const payload: ApiErrorPayload = hasStructuredServerError
+      ? (data as unknown as ApiErrorPayload)
+      : {
+          errorCode: fallbackCode,
+          message:
+            !parseFailed && isObjectRecord(data) && typeof data.message === 'string'
+              ? data.message
+              : fallbackMessage,
+        };
+
+    logDevApiDiagnostic(method, url, response.status, contentType || 'unknown', payload.errorCode);
 
     if (
       isProtected &&
@@ -113,9 +181,10 @@ async function request<T>(
   }
 
   if (parseFailed || !isObjectRecord(data)) {
+    logDevApiDiagnostic(method, url, response.status, contentType || 'non-json', 'BACKEND_UNAVAILABLE');
     throw new ApiClientError(response.status || 502, {
-      errorCode: 'INTERNAL_ERROR',
-      message: 'Unexpected response from banking server.',
+      errorCode: 'BACKEND_UNAVAILABLE',
+      message: 'Banking API returned a non-JSON response (express backend may not be serving /api routes).',
     });
   }
 
@@ -123,6 +192,15 @@ async function request<T>(
 }
 
 export const atmApi = {
+  checkHealth: async () => {
+    const res = await request<{ status: string; ready: boolean }>('/api/health', {}, false);
+    return assertPayload(
+      typeof res.status === 'string' && typeof res.ready === 'boolean',
+      res,
+      'Invalid health response.',
+    );
+  },
+
   getPublicAccounts: async () => {
     const res = await request<{ accounts: PublicAccountCard[] }>('/api/auth/accounts', {}, false);
     return assertPayload(Array.isArray(res.accounts), res, 'Invalid accounts response.');
