@@ -2,6 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
+import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import type { BarDigitsPhase } from './components/intro/BarBuiltDigits';
 import {
   IntroDevDiagnostic,
@@ -426,6 +427,7 @@ export default function App() {
         </AppErrorBoundary>
       )}
 
+      <PWAInstallPrompt lang={lang} theme={theme} introComplete={!isIntroPlaying} />
       {import.meta.env.DEV && <IntroDevDiagnostic diagnostic={diagnostic} />}
     </MotionConfig>
   );

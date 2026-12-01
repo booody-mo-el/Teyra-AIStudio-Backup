@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Teyra — Move money. Move forward.",
+  "short_name": "Teyra",
+  "description": "Teyra bilingual ATM banking simulation.",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
