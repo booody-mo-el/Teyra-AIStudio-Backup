@@ -61,8 +61,8 @@ export function LoginPage({
     {
       accountId: '1001',
       maskedCard: '**** **** **** 1001',
-      holderNameEn: 'Alex Morgan',
-      holderNameAr: 'أحمد محمد',
+      holderNameEn: 'Demo User',
+      holderNameAr: 'مستخدم تجريبي',
       accountType: 'checking',
       isLocked: false,
       failedAttempts: 0,
@@ -71,8 +71,8 @@ export function LoginPage({
     {
       accountId: '1002',
       maskedCard: '**** **** **** 1002',
-      holderNameEn: 'Sarah Williams',
-      holderNameAr: 'سارة محمود',
+      holderNameEn: 'Demo User',
+      holderNameAr: 'مستخدم تجريبي',
       accountType: 'savings',
       isLocked: false,
       failedAttempts: 0,
