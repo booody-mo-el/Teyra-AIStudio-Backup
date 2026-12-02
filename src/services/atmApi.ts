@@ -259,6 +259,12 @@ export const atmApi = {
       body: JSON.stringify({ currentPin, newPin, confirmPin }),
     }),
 
+  updateCardholderName: (holderNameEn: string, holderNameAr: string) =>
+    request<{ success: boolean; account: AccountOverview }>('/api/account/cardholder-name', {
+      method: 'POST',
+      body: JSON.stringify({ holderNameEn, holderNameAr }),
+    }),
+
   deposit: async (amount: number) => {
     const res = await request<{ account: AccountOverview; receipt: TransactionReceipt }>(
       '/api/transactions/deposit',
