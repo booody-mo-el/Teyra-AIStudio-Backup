@@ -62,7 +62,7 @@ export function SettingsPage({
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState<string | null>(null);
 
-  const handleCardholderNameSubmit = (e: FormEvent) => {
+  const handleCardholderNameSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setNameError(null);
     setNameSuccess(null);
@@ -74,15 +74,22 @@ export function SettingsPage({
       return;
     }
 
-    // Temporary client-side change only; it resets when the page/account is reloaded.
-    onAccountUpdated({
-      ...account,
-      holderNameEn: nextHolderNameEn,
-      holderNameAr: nextHolderNameAr,
-    });
-    setHolderNameEn(nextHolderNameEn);
-    setHolderNameAr(nextHolderNameAr);
-    setNameSuccess(t.cardholderNameSaved);
+    setSavingName(true);
+    try {
+      const response = await atmApi.updateCardholderName(nextHolderNameEn, nextHolderNameAr);
+      onAccountUpdated(response.account);
+      setHolderNameEn(response.account.holderNameEn);
+      setHolderNameAr(response.account.holderNameAr);
+      setNameSuccess(t.cardholderNameSaved);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setNameError(translateError(err.payload, lang));
+      } else {
+        setNameError(t.errors.INTERNAL_ERROR);
+      }
+    } finally {
+      setSavingName(false);
+    }
   };
 
   const handlePinSubmit = async (e: FormEvent) => {
