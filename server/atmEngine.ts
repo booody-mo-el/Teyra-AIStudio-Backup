@@ -528,6 +528,24 @@ export class AtmEngine {
     return this.buildOverview(account);
   }
 
+  updateCardholderName(accountId: string, holderNameEn: unknown, holderNameAr: unknown): AccountOverview {
+    if (typeof holderNameEn !== 'string' || typeof holderNameAr !== 'string') {
+      throw new AtmError(400, 'INVALID_INPUT', 'Both cardholder names are required.');
+    }
+
+    const nameEn = holderNameEn.trim();
+    const nameAr = holderNameAr.trim();
+    if (!nameEn || !nameAr || nameEn.length > 40 || nameAr.length > 40) {
+      throw new AtmError(400, 'INVALID_CARDHOLDER_NAME', 'Cardholder names must be between 1 and 40 characters.');
+    }
+
+    const account = this.getAccountOrThrow(accountId);
+    account.holderNameEn = nameEn;
+    account.holderNameAr = nameAr;
+    this.persist();
+    return this.buildOverview(account);
+  }
+
   deposit(
     accountId: string,
     rawAmount: unknown,
