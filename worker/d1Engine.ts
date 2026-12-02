@@ -693,6 +693,26 @@ export class D1AtmEngine {
     return this.buildOverview(account);
   }
 
+  async updateCardholderName(
+    accountId: string,
+    rawHolderNameEn: unknown,
+    rawHolderNameAr: unknown,
+  ): Promise<AccountOverview> {
+    await this.ready();
+    const holderNameEn = typeof rawHolderNameEn === 'string' ? rawHolderNameEn.trim() : '';
+    const holderNameAr = typeof rawHolderNameAr === 'string' ? rawHolderNameAr.trim() : '';
+    if (!holderNameEn || !holderNameAr || holderNameEn.length > 40 || holderNameAr.length > 40) {
+      throw new AtmError(400, 'INVALID_INPUT', 'Enter valid English and Arabic cardholder names (1–40 characters).');
+    }
+    await this.getAccountOrThrow(accountId);
+    await this.db.prepare(
+      'UPDATE accounts SET holder_name_en = ?, holder_name_ar = ? WHERE account_id = ?',
+    ).bind(holderNameEn, holderNameAr, accountId).run();
+    const updatedAccount = await this.getAccountOrThrow(accountId);
+    return this.buildOverview(updatedAccount);
+  }
+
+
   async deposit(
     accountId: string,
     rawAmount: unknown,
