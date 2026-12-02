@@ -62,30 +62,27 @@ export function SettingsPage({
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState<string | null>(null);
 
-  const handleCardholderNameSubmit = async (e: FormEvent) => {
+  const handleCardholderNameSubmit = (e: FormEvent) => {
     e.preventDefault();
     setNameError(null);
     setNameSuccess(null);
-    if (!holderNameEn.trim() || !holderNameAr.trim()) {
+
+    const nextHolderNameEn = holderNameEn.trim();
+    const nextHolderNameAr = holderNameAr.trim();
+    if (!nextHolderNameEn || !nextHolderNameAr) {
       setNameError(t.cardholderNameRequired);
       return;
     }
-    setSavingName(true);
-    try {
-      const result = await atmApi.updateCardholderName(holderNameEn, holderNameAr);
-      onAccountUpdated(result.account);
-      setHolderNameEn(result.account.holderNameEn);
-      setHolderNameAr(result.account.holderNameAr);
-      setNameSuccess(t.cardholderNameSaved);
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setNameError(translateError(err.payload, lang));
-      } else {
-        setNameError(t.errors.INTERNAL_ERROR);
-      }
-    } finally {
-      setSavingName(false);
-    }
+
+    // Temporary client-side change only; it resets when the page/account is reloaded.
+    onAccountUpdated({
+      ...account,
+      holderNameEn: nextHolderNameEn,
+      holderNameAr: nextHolderNameAr,
+    });
+    setHolderNameEn(nextHolderNameEn);
+    setHolderNameAr(nextHolderNameAr);
+    setNameSuccess(t.cardholderNameSaved);
   };
 
   const handlePinSubmit = async (e: FormEvent) => {
