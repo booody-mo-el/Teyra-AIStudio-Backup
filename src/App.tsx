@@ -410,10 +410,12 @@ export default function App() {
                     <CurrencyPage lang={lang} account={account} onNavigate={handleNavigate} />
                   )}
 
-                  {route === 'settings' && (
+                  {route === 'settings' && account && (
                     <SettingsPage
                       lang={lang}
                       theme={theme}
+                      account={account}
+                      onAccountUpdated={setAccount}
                       onSetLanguage={setLanguage}
                       onSetTheme={setTheme}
                       onReplayIntro={handleReplayIntro}
