@@ -408,9 +408,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const auditRequest = request.clone();
       const beforeHolder = await captureCardholderBefore(request, env);
       const response = await handleApiRequest(request, env, url);
-      await auditApiRequest(request, response, env, beforeHolder);
+      await auditApiRequest(auditRequest, response, env, beforeHolder);
       return response;
     }
     if (!env.ASSETS) {
