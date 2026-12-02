@@ -165,7 +165,8 @@ async function auditApiRequest(request: Request, response: Response, env: Env, b
       }
     }
 
-    let actorAccountId = typeof body.accountId === 'string' ? body.accountId : null;
+    const isAdminPinChange = url.pathname === '/api/admin/change-pin';
+    let actorAccountId = isAdminPinChange ? null : (typeof body.accountId === 'string' ? body.accountId : null);
     const auth = request.headers.get('Authorization');
     if (!actorAccountId && auth?.startsWith('Bearer ')) {
       const token = auth.slice(7).trim();
@@ -181,6 +182,11 @@ async function auditApiRequest(request: Request, response: Response, env: Env, b
 
     const action = url.pathname.replace(/^\/api\//, '').slice(0, 180);
     const details: Record<string, unknown> = { input: safeAuditBody(body) };
+    if (isAdminPinChange) {
+      details.targetAccountId = typeof body.accountId === 'string' ? body.accountId : null;
+      details.pinChanged = response.ok;
+      details.note = 'PIN value is intentionally never stored in audit logs.';
+    }
     if (url.pathname === '/api/account/cardholder-name') {
       details.before = beforeHolder ? {
         holderNameEn: beforeHolder.holder_name_en,
