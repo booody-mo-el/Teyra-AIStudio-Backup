@@ -193,9 +193,12 @@ export function SettingsPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: TEYRA_EASE }}
-              onSubmit={handlePinSubmit}
+              onSubmit={(e) => e.preventDefault()}
               className="space-y-5 max-w-md"
             >
+              <div className="rounded-xl border border-[#DCE4ED] dark:border-[#2A3A50] bg-[#F4F7FB] dark:bg-[#0B1220]/75 p-4 text-sm text-[#526078] dark:text-[#AAB7C9]">
+                تغيير الـ PIN متاح للمسؤول فقط من صفحة Admin. المستخدم العادي لا يمكنه تغييره.
+              </div>
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -216,6 +219,7 @@ export function SettingsPage({
                 </label>
                 <input
                   id="current-pin"
+                  disabled
                   type={showPins ? 'text' : 'password'}
                   inputMode="numeric"
                   maxLength={4}
@@ -240,6 +244,7 @@ export function SettingsPage({
                 </label>
                 <input
                   id="new-pin"
+                  disabled
                   type={showPins ? 'text' : 'password'}
                   inputMode="numeric"
                   maxLength={4}
@@ -264,6 +269,7 @@ export function SettingsPage({
                 </label>
                 <input
                   id="confirm-pin"
+                  disabled
                   type={showPins ? 'text' : 'password'}
                   inputMode="numeric"
                   maxLength={4}
@@ -296,6 +302,7 @@ export function SettingsPage({
               <motion.button
                 whileTap={reduced ? undefined : { scale: 0.985 }}
                 type="submit"
+                disabled
                 disabled={
                   submitting ||
                   currentPin.length !== 4 ||
