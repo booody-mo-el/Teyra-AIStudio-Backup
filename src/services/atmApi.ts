@@ -60,7 +60,13 @@ function normalizeApiBase(raw: string | undefined): string {
   return trimmed.replace(/\/api$/i, '');
 }
 
-const API_BASE_URL = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
+// The production Cloudflare Worker serves both the frontend and /api routes
+// on the same origin. Ignore any stale build-time API override on that host.
+const IS_TEYRA_WORKER_ORIGIN =
+  typeof window !== 'undefined' && window.location.hostname === '404.teyra.workers.dev';
+const API_BASE_URL = IS_TEYRA_WORKER_ORIGIN
+  ? ''
+  : normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
 
 export function getApiBaseUrl(): string {
   return API_BASE_URL;
