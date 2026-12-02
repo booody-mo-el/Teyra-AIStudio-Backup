@@ -16,6 +16,11 @@ export function AdminAuditPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [pinAccountId, setPinAccountId] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [pinMessage, setPinMessage] = useState('');
+  const [pinLoading, setPinLoading] = useState(false);
 
   async function loadLogs() {
     setLoading(true);
@@ -35,6 +40,39 @@ export function AdminAuditPage() {
       setError(err instanceof Error ? err.message : 'Could not load the audit log.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function changePin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPinMessage('');
+    if (!/^\\d{4}$/.test(newPin) || newPin !== confirmPin) {
+      setPinMessage('Enter a 4-digit PIN and confirm it correctly.');
+      return;
+    }
+    setPinLoading(true);
+    try {
+      const response = await fetch('/api/admin/change-pin', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ accountId: pinAccountId, newPin, confirmPin: newPin, currentPin: newPin }),
+        cache: 'no-store',
+      });
+      const payload = await response.json() as { message?: string };
+      if (!response.ok) throw new Error(payload.message || 'Could not change PIN.');
+      setPinMessage('PIN changed. The account sessions were signed out.');
+      setPinAccountId('');
+      setNewPin('');
+      setConfirmPin('');
+      await loadLogs();
+    } catch (err) {
+      setPinMessage(err instanceof Error ? err.message : 'Could not change PIN.');
+    } finally {
+      setPinLoading(false);
     }
   }
 
@@ -71,6 +109,18 @@ export function AdminAuditPage() {
 
         {authenticated && (
           <>
+            <form onSubmit={changePin} className="mb-8 max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6">
+              <h2 className="text-xl font-semibold">Change account PIN</h2>
+              <p className="mt-2 mb-5 text-sm text-slate-400">Only the admin page can change a PIN. PIN values are not included in the audit details.</p>
+              <label htmlFor="pin-account" className="mb-2 block text-sm font-medium">Account ID</label>
+              <input id="pin-account" value={pinAccountId} onChange={(event) => setPinAccountId(event.target.value)} required className="mb-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Account ID" />
+              <label htmlFor="new-pin" className="mb-2 block text-sm font-medium">New 4-digit PIN</label>
+              <input id="new-pin" type="password" inputMode="numeric" maxLength={4} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\\D/g, '').slice(0, 4))} required className="mb-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
+              <label htmlFor="confirm-pin" className="mb-2 block text-sm font-medium">Confirm new PIN</label>
+              <input id="confirm-pin" type="password" inputMode="numeric" maxLength={4} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\\D/g, '').slice(0, 4))} required className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
+              <button disabled={pinLoading} className="mt-4 rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 disabled:opacity-60">{pinLoading ? 'Changing PIN…' : 'Change PIN'}</button>
+              {pinMessage && <p role="status" className="mt-4 text-sm text-slate-300">{pinMessage}</p>}
+            </form>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-slate-400">Showing the latest {logs.length} records.</p>
               <button onClick={() => void loadLogs()} className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-900">Refresh</button>
