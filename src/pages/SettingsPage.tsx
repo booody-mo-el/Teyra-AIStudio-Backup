@@ -302,8 +302,8 @@ export function SettingsPage({
               <motion.button
                 whileTap={reduced ? undefined : { scale: 0.985 }}
                 type="submit"
-                disabled
                 disabled={
+                  true ||
                   submitting ||
                   currentPin.length !== 4 ||
                   newPin.length !== 4 ||
