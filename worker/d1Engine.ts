@@ -972,6 +972,23 @@ export class D1AtmEngine {
       .run();
   }
 
+  async changeAccountPinAsAdmin(accountId: unknown, newPin: unknown): Promise<void> {
+    await this.ready();
+    if (typeof accountId !== 'string' || !accountId.trim()) {
+      throw new AtmError(400, 'INVALID_INPUT', 'Account ID is required.');
+    }
+    if (typeof newPin !== 'string' || !/^\d{4}$/.test(newPin)) {
+      throw new AtmError(400, 'INVALID_PIN_FORMAT', 'New PIN must be exactly 4 digits.');
+    }
+    const account = await this.getAccountOrThrow(accountId.trim());
+    const nextHash = hashPin(newPin);
+    await this.db
+      .prepare('UPDATE accounts SET pin_hash = ?, failed_attempts = 0, is_locked = 0, locked_at = NULL WHERE account_id = ?')
+      .bind(nextHash, account.account_id)
+      .run();
+    await this.db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(account.account_id).run();
+  }
+
   async getTransactions(
     accountId: string,
     typeFilter?: string,
