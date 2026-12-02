@@ -46,7 +46,7 @@ export function AdminAuditPage() {
   async function changePin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPinMessage('');
-    if (!/^\\d{4}$/.test(newPin) || newPin !== confirmPin) {
+    if (!/^\d{4}$/.test(newPin) || newPin !== confirmPin) {
       setPinMessage('Enter a 4-digit PIN and confirm it correctly.');
       return;
     }
@@ -115,9 +115,9 @@ export function AdminAuditPage() {
               <label htmlFor="pin-account" className="mb-2 block text-sm font-medium">Account ID</label>
               <input id="pin-account" value={pinAccountId} onChange={(event) => setPinAccountId(event.target.value)} required className="mb-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" placeholder="Account ID" />
               <label htmlFor="new-pin" className="mb-2 block text-sm font-medium">New 4-digit PIN</label>
-              <input id="new-pin" type="password" inputMode="numeric" maxLength={4} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\\D/g, '').slice(0, 4))} required className="mb-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
+              <input id="new-pin" type="password" inputMode="numeric" maxLength={4} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\D/g, '').slice(0, 4))} required className="mb-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
               <label htmlFor="confirm-pin" className="mb-2 block text-sm font-medium">Confirm new PIN</label>
-              <input id="confirm-pin" type="password" inputMode="numeric" maxLength={4} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\\D/g, '').slice(0, 4))} required className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
+              <input id="confirm-pin" type="password" inputMode="numeric" maxLength={4} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, '').slice(0, 4))} required className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3" autoComplete="new-password" />
               <button disabled={pinLoading} className="mt-4 rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 disabled:opacity-60">{pinLoading ? 'Changing PIN…' : 'Change PIN'}</button>
               {pinMessage && <p role="status" className="mt-4 text-sm text-slate-300">{pinMessage}</p>}
             </form>
