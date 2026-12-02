@@ -172,6 +172,13 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
       return jsonResponse(request, env, 200, { summary });
     }
 
+    if (method === 'POST' && pathname === '/api/account/cardholder-name') {
+      const { accountId } = await requireAuth(request, engine);
+      const body = await readJsonBody(request);
+      const account = await engine.updateCardholderName(accountId, body.holderNameEn, body.holderNameAr);
+      return jsonResponse(request, env, 200, { success: true, account });
+    }
+
     if (method === 'POST' && pathname === '/api/account/change-pin') {
       const { accountId } = await requireAuth(request, engine);
       const body = await readJsonBody(request);
