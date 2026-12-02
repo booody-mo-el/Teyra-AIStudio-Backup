@@ -229,6 +229,19 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
       return jsonResponse(request, env, 200, { status: 'ok', ready: true, runtime: 'cloudflare-workers' });
     }
 
+    if (method === 'POST' && pathname === '/api/admin/change-pin') {
+      if (!env.ADMIN_ACCESS_KEY) {
+        throw new AtmError(503, 'ADMIN_NOT_CONFIGURED', 'Admin access is not configured on the server.');
+      }
+      const header = request.headers.get('Authorization') ?? '';
+      if (header !== `Bearer ${env.ADMIN_ACCESS_KEY}`) {
+        throw new AtmError(401, 'UNAUTHORIZED', 'Admin authentication required.');
+      }
+      const body = await readJsonBody(request);
+      await engine.changePin(body.accountId as string, body.currentPin, body.newPin, body.confirmPin);
+      return jsonResponse(request, env, 200, { success: true });
+    }
+
     // Admin-only audit viewer. Configure ADMIN_ACCESS_KEY as a Worker secret.
     if (method === 'GET' && pathname === '/api/admin/audit-logs') {
       if (!env.ADMIN_ACCESS_KEY) {
