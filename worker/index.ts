@@ -149,7 +149,7 @@ async function captureCardholderBefore(
 async function auditApiRequest(request: Request, response: Response, env: Env, beforeHolder: { holder_name_en: string; holder_name_ar: string } | null): Promise<void> {
   if (!env.DB || request.method.toUpperCase() === 'OPTIONS') return;
   const url = new URL(request.url);
-  if (url.pathname.startsWith('/api/admin/')) return;
+  if (url.pathname === '/api/admin/audit-logs') return;
 
   try {
     await ensureAuditTable(env.DB);
@@ -302,10 +302,8 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
     }
 
     if (method === 'POST' && pathname === '/api/account/change-pin') {
-      const { accountId } = await requireAuth(request, engine);
-      const body = await readJsonBody(request);
-      await engine.changePin(accountId, body.currentPin, body.newPin, body.confirmPin);
-      return jsonResponse(request, env, 200, { success: true });
+      // PIN changes are disabled for regular users. Use the separately protected admin workflow.
+      throw new AtmError(403, 'ADMIN_REQUIRED', 'Only an administrator can change account PINs.');
     }
 
     // Protected financial transactions
