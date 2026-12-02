@@ -238,7 +238,7 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
         throw new AtmError(401, 'UNAUTHORIZED', 'Admin authentication required.');
       }
       const body = await readJsonBody(request);
-      await engine.changePin(body.accountId as string, body.currentPin, body.newPin, body.confirmPin);
+      await engine.changeAccountPinAsAdmin(body.accountId, body.newPin);
       return jsonResponse(request, env, 200, { success: true });
     }
 
