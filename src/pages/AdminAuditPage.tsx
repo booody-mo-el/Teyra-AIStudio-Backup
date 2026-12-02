@@ -59,7 +59,7 @@ export function AdminAuditPage() {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({ accountId: pinAccountId, newPin, confirmPin: newPin, currentPin: newPin }),
+        body: JSON.stringify({ accountId: pinAccountId, newPin }),
         cache: 'no-store',
       });
       const payload = await response.json() as { message?: string };
