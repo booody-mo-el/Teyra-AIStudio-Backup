@@ -2,6 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
+import { AdminAuditPage } from './pages/AdminAuditPage';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import type { BarDigitsPhase } from './components/intro/BarBuiltDigits';
 import {
@@ -296,6 +297,10 @@ export default function App() {
     setRecentTransactions((prev) => [receipt, ...prev]);
   };
 
+  const isAdminRoute =
+    window.location.pathname.replace(/\\/+$/, '') === '/admin' ||
+    new URLSearchParams(window.location.search).get('admin') === '1';
+
   const isIntroPlaying = introStatus === 'playing';
 
   const diagnostic: IntroDiagnosticState = {
@@ -306,6 +311,8 @@ export default function App() {
     completed: introStatus === 'completed',
     skipped: introStatus === 'skipped',
   };
+
+  if (isAdminRoute) return <AdminAuditPage />;
 
   return (
     <MotionConfig reducedMotion="user">
