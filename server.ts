@@ -131,6 +131,16 @@ app.post('/api/account/change-pin', requireAuth, (req: AuthenticatedRequest, res
   }
 });
 
+app.post('/api/account/cardholder-name', requireAuth, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const { holderNameEn, holderNameAr } = req.body ?? {};
+    const account = atmEngine.updateCardholderName(req.accountId!, holderNameEn, holderNameAr);
+    res.json({ success: true, account });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Protected financial transactions
 app.post('/api/transactions/deposit', requireAuth, (req: AuthenticatedRequest, res, next) => {
   try {
