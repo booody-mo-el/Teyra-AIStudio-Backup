@@ -135,6 +135,10 @@ export default function App() {
   const [introReplayKey, setIntroReplayKey] = useState<number>(0);
 
   const [account, setAccount] = useState<AccountOverview | null>(null);
+  const [temporaryCardholderName, setTemporaryCardholderName] = useState<{
+    holderNameEn: string;
+    holderNameAr: string;
+  } | null>(null);
   const [recentTransactions, setRecentTransactions] = useState<TransactionReceipt[]>([]);
   const [route, setRoute] = useState<PageRoute>('overview');
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
@@ -209,7 +213,7 @@ export default function App() {
         atmApi.getTransactions(),
       ]);
       if (getApiToken() !== tokenAtStart) return;
-      setAccount(ovRes.account);
+      setAccount({ ...ovRes.account, ...(temporaryCardholderName ?? {}) });
       setRecentTransactions(Array.isArray(txRes.transactions) ? txRes.transactions : []);
     } catch (err) {
       if (getApiToken() !== tokenAtStart) return;
@@ -222,7 +226,7 @@ export default function App() {
         });
       }
     }
-  }, []);
+  }, [temporaryCardholderName]);
 
   const setLanguage = (nextLang: Language) => {
     setLangState(nextLang);
@@ -247,6 +251,7 @@ export default function App() {
     setSessionNotice(null);
     setOverviewError(null);
     setApiToken(session.token);
+    setTemporaryCardholderName(null);
     setAccount(session.account);
     setRoute('overview');
     setSelectedReceiptId(null);
@@ -275,6 +280,7 @@ export default function App() {
       // Ignore logout network error when clearing client session
     }
     setApiToken(null);
+    setTemporaryCardholderName(null);
     setAccount(null);
     setRecentTransactions([]);
     setSelectedReceiptId(null);
@@ -415,7 +421,14 @@ export default function App() {
                       lang={lang}
                       theme={theme}
                       account={account}
-                      onAccountUpdated={setAccount}
+                      onAccountUpdated={(updated) => {
+                        const names = {
+                          holderNameEn: updated.holderNameEn,
+                          holderNameAr: updated.holderNameAr,
+                        };
+                        setTemporaryCardholderName(names);
+                        setAccount(updated);
+                      }}
                       onSetLanguage={setLanguage}
                       onSetTheme={setTheme}
                       onReplayIntro={handleReplayIntro}
