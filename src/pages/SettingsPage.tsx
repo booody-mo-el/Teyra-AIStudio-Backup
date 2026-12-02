@@ -22,11 +22,13 @@ import {
 } from '../components/motion/TeyraMotion';
 import { translations, translateError } from '../i18n/translations';
 import { ApiClientError, atmApi } from '../services/atmApi';
-import type { Language, PageRoute, ThemeMode } from '../types/atm';
+import type { AccountOverview, Language, PageRoute, ThemeMode } from '../types/atm';
 
 interface SettingsPageProps {
   lang: Language;
   theme: ThemeMode;
+  account: AccountOverview;
+  onAccountUpdated: (account: AccountOverview) => void;
   onSetLanguage: (nextLang: Language) => void;
   onSetTheme: (nextTheme: ThemeMode) => void;
   onReplayIntro: () => void;
@@ -36,6 +38,8 @@ interface SettingsPageProps {
 export function SettingsPage({
   lang,
   theme,
+  account,
+  onAccountUpdated,
   onSetLanguage,
   onSetTheme,
   onReplayIntro,
@@ -52,6 +56,37 @@ export function SettingsPage({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [holderNameEn, setHolderNameEn] = useState(account.holderNameEn);
+  const [holderNameAr, setHolderNameAr] = useState(account.holderNameAr);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameSuccess, setNameSuccess] = useState<string | null>(null);
+
+  const handleCardholderNameSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setNameError(null);
+    setNameSuccess(null);
+    if (!holderNameEn.trim() || !holderNameAr.trim()) {
+      setNameError(t.cardholderNameRequired);
+      return;
+    }
+    setSavingName(true);
+    try {
+      const result = await atmApi.updateCardholderName(holderNameEn, holderNameAr);
+      onAccountUpdated(result.account);
+      setHolderNameEn(result.account.holderNameEn);
+      setHolderNameAr(result.account.holderNameAr);
+      setNameSuccess(t.cardholderNameSaved);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setNameError(translateError(err.payload, lang));
+      } else {
+        setNameError(t.errors.INTERNAL_ERROR);
+      }
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const handlePinSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -341,6 +376,64 @@ export function SettingsPage({
                   </motion.button>
                 </div>
               </div>
+
+              {/* Cardholder Name Editor */}
+              <form onSubmit={handleCardholderNameSubmit} className="pt-6 border-t border-[#DCE4ED] dark:border-[#2A3A50] space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-[#142238] dark:text-[#F4F7FB]">
+                    {t.cardholderNameTitle}
+                  </h2>
+                  <p className="mt-1 text-sm text-[#526078] dark:text-[#AAB7C9]">
+                    {t.cardholderNameDesc}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block space-y-2">
+                    <span className="text-xs font-semibold text-[#526078] dark:text-[#AAB7C9]">{t.cardholderNameEnglish}</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      required
+                      value={holderNameEn}
+                      onChange={(e) => { setHolderNameEn(e.target.value); setNameError(null); setNameSuccess(null); }}
+                      dir="ltr"
+                      className="w-full px-4 py-3 text-sm text-[#142238] dark:text-[#F4F7FB] bg-[#F4F7FB] dark:bg-[#0B1220]/75 border border-[#DCE4ED] dark:border-[#2A3A50] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#25D6A0]"
+                    />
+                  </label>
+                  <label className="block space-y-2">
+                    <span className="text-xs font-semibold text-[#526078] dark:text-[#AAB7C9]">{t.cardholderNameArabic}</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      required
+                      value={holderNameAr}
+                      onChange={(e) => { setHolderNameAr(e.target.value); setNameError(null); setNameSuccess(null); }}
+                      dir="rtl"
+                      className="w-full px-4 py-3 text-sm text-[#142238] dark:text-[#F4F7FB] bg-[#F4F7FB] dark:bg-[#0B1220]/75 border border-[#DCE4ED] dark:border-[#2A3A50] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#25D6A0]"
+                    />
+                  </label>
+                </div>
+                {nameError && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E45D65]/10 border border-[#E45D65]/30 text-[#E45D65] text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{nameError}</span>
+                  </div>
+                )}
+                {nameSuccess && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#16A879]/10 border border-[#16A879]/30 text-[#087E65] dark:text-[#25D6A0] text-xs">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{nameSuccess}</span>
+                  </div>
+                )}
+                <motion.button
+                  whileTap={reduced ? undefined : { scale: 0.985 }}
+                  type="submit"
+                  disabled={savingName || !holderNameEn.trim() || !holderNameAr.trim()}
+                  className="px-6 py-3 text-sm font-bold text-[#0B1220] bg-[#25D6A0] rounded-xl hover:bg-[#1fc290] transition-colors disabled:opacity-50 whitespace-nowrap"
+                >
+                  {savingName ? t.savingCardholderName : t.saveCardholderName}
+                </motion.button>
+              </form>
 
               {/* Language Selector */}
               <div className="pt-6 border-t border-[#DCE4ED] dark:border-[#2A3A50] space-y-4">
