@@ -123,7 +123,30 @@ function safeAuditBody(body: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(body).filter(([key]) => !blocked.test(key)));
 }
 
-async function auditApiRequest(request: Request, response: Response, env: Env): Promise<void> {
+async function captureCardholderBefore(
+  request: Request,
+  env: Env,
+): Promise<{ holder_name_en: string; holder_name_ar: string } | null> {
+  if (new URL(request.url).pathname !== '/api/account/cardholder-name' || !env.DB) return null;
+  const auth = request.headers.get('Authorization') ?? '';
+  if (!auth.startsWith('Bearer ')) return null;
+  try {
+    const token = auth.slice(7).trim();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    const session = await env.DB.prepare(
+      'SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > ?'
+    ).bind(tokenHash, Date.now()).first<{ account_id: string }>();
+    if (!session) return null;
+    return await env.DB.prepare(
+      'SELECT holder_name_en, holder_name_ar FROM accounts WHERE account_id = ?'
+    ).bind(session.account_id).first<{ holder_name_en: string; holder_name_ar: string }>();
+  } catch {
+    return null;
+  }
+}
+
+async function auditApiRequest(request: Request, response: Response, env: Env, beforeHolder: { holder_name_en: string; holder_name_ar: string } | null): Promise<void> {
   if (!env.DB || request.method.toUpperCase() === 'OPTIONS') return;
   const url = new URL(request.url);
   if (url.pathname.startsWith('/api/admin/')) return;
@@ -158,18 +181,15 @@ async function auditApiRequest(request: Request, response: Response, env: Env): 
 
     const action = url.pathname.replace(/^\/api\//, '').slice(0, 180);
     const details: Record<string, unknown> = { input: safeAuditBody(body) };
-    if (url.pathname === '/api/account/cardholder-name' && actorAccountId) {
-      const before = await env.DB.prepare(
-        'SELECT holder_name_en, holder_name_ar FROM accounts WHERE account_id = ?'
-      ).bind(actorAccountId).first<{ holder_name_en: string; holder_name_ar: string }>();
-      details.before = before ? {
-        holderNameEn: before.holder_name_en,
-        holderNameAr: before.holder_name_ar,
+    if (url.pathname === '/api/account/cardholder-name') {
+      details.before = beforeHolder ? {
+        holderNameEn: beforeHolder.holder_name_en,
+        holderNameAr: beforeHolder.holder_name_ar,
       } : null;
-      details.after = {
+      details.after = response.ok ? {
         holderNameEn: typeof body.holderNameEn === 'string' ? body.holderNameEn : null,
         holderNameAr: typeof body.holderNameAr === 'string' ? body.holderNameAr : null,
-      };
+      } : null;
     }
     await env.DB.prepare(
       'INSERT INTO audit_logs (occurred_at, actor_account_id, method, action, status, details_json) VALUES (?, ?, ?, ?, ?, ?)'
@@ -371,8 +391,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const beforeHolder = await captureCardholderBefore(request, env);
       const response = await handleApiRequest(request, env, url);
-      await auditApiRequest(request, response, env);
+      await auditApiRequest(request, response, env, beforeHolder);
       return response;
     }
     if (!env.ASSETS) {
