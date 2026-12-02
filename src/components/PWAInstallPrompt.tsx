@@ -26,7 +26,7 @@ interface PWAInstallPromptProps {
 
 // Versioned key: users who dismissed the earlier, non-working prompt should still
 // receive this corrected installation invitation.
-const DISMISSED_KEY = 'teyra_pwa_install_dismissed_v2';
+const DISMISSED_KEY = 'teyra_pwa_install_dismissed_v3';
 const DISMISS_FOR = 7 * 24 * 60 * 60 * 1000;
 
 function isInstalled(): boolean {
@@ -88,7 +88,13 @@ export function PWAInstallPrompt({ lang, theme, introComplete }: PWAInstallPromp
   }, []);
 
   useEffect(() => {
-    if (!introComplete || installed || wasRecentlyDismissed()) return;
+    const iosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // iOS has no beforeinstallprompt event. Always show the custom invitation
+    // on a fresh Safari visit, even if the user dismissed an earlier version.
+    // Other platforms keep the 7-day dismissal preference.
+    if (!introComplete || installed || (wasRecentlyDismissed() && !iosDevice)) return;
 
     // Wait until the intro has fully left the screen, then reveal the invitation.
     const timer = window.setTimeout(() => {
