@@ -17,8 +17,7 @@ export function AdminAuditPage() {
   const [loading, setLoading] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
 
-  async function loadLogs(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function loadLogs() {
     setLoading(true);
     setError('');
     try {
@@ -51,7 +50,7 @@ export function AdminAuditPage() {
         </div>
 
         {!authenticated && (
-          <form onSubmit={loadLogs} className="max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6">
+          <form onSubmit={(event) => { event.preventDefault(); void loadLogs(); }} className="max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6">
             <label htmlFor="admin-key" className="mb-2 block text-sm font-medium">Admin access key</label>
             <input
               id="admin-key"
@@ -74,7 +73,7 @@ export function AdminAuditPage() {
           <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-slate-400">Showing the latest {logs.length} records.</p>
-              <button onClick={() => void loadLogs(new Event('submit') as unknown as React.FormEvent<HTMLFormElement>)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-900">Refresh</button>
+              <button onClick={() => void loadLogs()} className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-900">Refresh</button>
             </div>
             {error && <p role="alert" className="mb-4 text-sm text-rose-300">{error}</p>}
             <div className="overflow-x-auto rounded-2xl border border-slate-800">
