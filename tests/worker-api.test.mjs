@@ -115,14 +115,19 @@ test('Teyra Cloudflare Worker + D1 integration suite', async (t) => {
     fs.rmSync(persistDir, { recursive: true, force: true });
   });
 
-  await t.test('serves frontend SPA assets and handles /api/health + /api/* 404', async () => {
+  await t.test('serves the app shell, real 404s for unknown paths, and /api/health + /api/* 404', async () => {
     const home = await fetch(`${worker.baseUrl}/`);
     assert.equal(home.status, 200);
     assert.match(home.headers.get('content-type') ?? '', /text\/html/i);
 
-    const spaRoute = await fetch(`${worker.baseUrl}/overview`);
-    assert.equal(spaRoute.status, 200);
-    assert.match(spaRoute.headers.get('content-type') ?? '', /text\/html/i);
+    // The app has no URL routes (navigation is component state), so an unknown path must
+    // return a real 404 page instead of the app shell with 200.
+    const unknownPage = await fetch(`${worker.baseUrl}/overview`);
+    assert.equal(unknownPage.status, 404);
+    assert.match(unknownPage.headers.get('content-type') ?? '', /text\/html/i);
+
+    const missingAsset = await fetch(`${worker.baseUrl}/assets/does-not-exist.js`);
+    assert.equal(missingAsset.status, 404);
 
     const health = await apiJson(worker.baseUrl, '/api/health');
     assert.equal(health.status, 200);
